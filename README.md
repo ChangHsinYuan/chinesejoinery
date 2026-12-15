@@ -1,0 +1,171 @@
+<p align="center">
+  <img src="assets/hero_banner.jpg" alt="六根鲁班锁 · 封面概念图" width="100%">
+</p>
+
+<h1 align="center">六根鲁班锁 · Six-Piece Burr（Chinese Cross）</h1>
+
+<p align="center">
+一份送给朋友的 3D 打印礼物：<b>6 根互锁方条</b>，从体素提取、互锁验证、参数化建模、一次切片成功，到实物上手把玩。<br>
+6 件 · 20 × 20 × 60 mm · PETG 黄 · 免支撑 · 52 g / 约 1 小时 45 分
+</p>
+
+---
+
+## 实物实拍
+
+<p align="center">
+  <img src="assets/photo_assembled.jpg" width="380" alt="实物实拍 · 拼装完成">
+</p>
+
+<p align="center">
+  <img src="assets/photo_pieces.jpg" width="860" alt="实物实拍 · 六根零件">
+</p>
+
+> 上：拼装完成的六根鲁班锁（`assets/gathered.jpg` 裁切）；下：散开的 6 个打印件（`assets/exploded.jpg` 裁切）。
+> 照片里的黄色 PETG 实物，就是本仓库的 STL 按本仓库的切片参数打出来的。
+
+## 拼装动画
+
+<p align="center">
+  <img src="preview/assembly.gif" width="620" alt="拼装动画">
+</p>
+
+按站点给定顺序 **256 → 928 → 824 → 975 → 1024 → 钥匙 1 号** 依次落位；拆解倒序，先抽钥匙。
+动画由 `render_assembly_gif.py` 用真实几何逐帧渲染（每根零件的进给方向都经过无碰撞验证）。
+
+## 成品一览
+
+| 项目 | 数值 |
+|---|---|
+| 结构 | 六根鲁班锁 / Six-piece burr / Chinese Cross，共 6 件 |
+| 编号组合 | J. von Känel 编号体系：256、928、824、975、1024、1（钥匙） |
+| 单根毛料 | 20 × 20 × 60 mm（2 × 2 × 6 格，单格 10 mm），槽深 1 格 |
+| 打印件尺寸 | 19.7 × 19.7 × 59.7 mm（每个面内缩 0.15 mm，配合间隙 0.3 mm） |
+| 拼装后 | 约 60 × 60 × 60 mm 的六向十字互锁体 |
+| 耗材 | Generic PETG @BBL H2D 黄色 #FFE000，**52.15 g / 17.07 m** |
+| 切片 | Bambu Lab H2D · 0.4 mm 喷嘴 · 0.16 mm 层高 · 123 层 · 无支撑 · 2 × 3 排盘一次打完 |
+| 时间 | 模型 1h 40m 2s，总预估 1h 45m 29s |
+| 互锁性 | 全装好后**只有钥匙能沿长度方向（±X）抽动**，其余 5 根纹丝不动 |
+
+## 零件一览
+
+![零件一览](preview/parts_overview.png)
+
+| 步骤 | 编号 | 体素格数 | STL 文件 | 体积 | 贴床面积 | 朝下悬空（桥接） |
+|---|---|---|---|---|---|---|
+| 1 | 256 | 16 | `stl/luban_lock_step1_256.stl` | 15.23 cm³ | 11.76 cm² | 0 |
+| 2 | 928 | 16 | `stl/luban_lock_step2_928.stl` | 15.17 cm³ | 9.73 cm² | 0 |
+| 3 | 824 | 17 | `stl/luban_lock_step3_824.stl` | 16.20 cm³ | 9.73 cm² | 0 |
+| 4 | 975 | 17 | `stl/luban_lock_step4_975.stl` | 16.20 cm³ | 9.73 cm² | 0 |
+| 5 | 1024 | 14 | `stl/luban_lock_step5_1024.stl` | 13.26 cm³ | 9.73 cm² | 0 |
+| 6 | key（1 号） | 24 | `stl/luban_lock_step6_key1.stl` | 23.17 cm³ | 11.76 cm² | 0 |
+
+每件都做了**打印姿态优化**：长轴沿 X 平放，在 4 种滚转姿态中选「贴床面积最大、朝下悬空（桥接）最小」的一种——结果 6 件桥接全为 0，**完全免支撑**（右列色块为渲染用区分色，实物全为黄色）。
+
+## 拼装步骤
+
+![拼装步骤](preview/assembly_steps.png)
+
+| 步骤 | 动作 | 进给方向（程序验证无碰撞） |
+|---|---|---|
+| 1 | 立放 256 号 | 任意（首件） |
+| 2 | 沿长度推入 928 号 | ±X 或 −Y |
+| 3 | 向下落入 824 号 | −Z |
+| 4 | 从侧面推入 975 号 | −Y |
+| 5 | 向下落入 1024 号 | −Z |
+| 6 | 推入钥匙 1 号 → 锁住 | ±X |
+
+## 切片结果
+
+<p align="center">
+  <img src="preview/sliced_plate.png" width="420" alt="盘面预览"> &nbsp;
+  <img src="preview/sliced_top.png" width="420" alt="顶视预览">
+</p>
+
+切片参数全部取自一次成功打印的工程（`Bambu Lab H2D` 默认配置），未做手工改动：
+
+| 分组 | 参数 |
+|---|---|
+| 打印机 | Bambu Lab H2D，0.4 mm 喷嘴，Textured PEI Plate，可打印区 350 × 320 mm |
+| 工艺预设 | `0.16mm Standard @BBL H2D`：层高 0.16（首层 0.2）、线宽 0.42（首层 0.5） |
+| 壳与填充 | 3 层墙、顶 6 层、底 4 层、15% Grid 填充、内部实心 zig-zag、classic 墙生成、seam aligned |
+| 附着与补偿 | 无支撑、自动 brim 5 mm、象脚补偿 0.15、XY 尺寸补偿 0 |
+| 耗材 | Generic PETG @BBL H2D（密度 1.27，直径 1.75），喷嘴 255 °C，热床 70 °C |
+| 速度/风扇 | 外墙 200、内墙 300、稀疏填充 350–600、首层 50、回转 1000 mm/s；风扇 40–90%，slow down 12 s；回抽 0.8 mm @ 30 mm/s，Z hop 0.4 Auto Lift |
+
+切片输出（`bambu-studio.exe --slice 0 --export-3mf`）：6 个对象全部识别正确（面数 456 / 432 / 444 / 444 / 372 / 576，各自挤出量独立），`error_string=Success`，无支撑。
+
+## 文件说明
+
+| 路径 | 说明 |
+|---|---|
+| `slicer_out/luban_lock_yellow.gcode.3mf` | **切片完成的打印文件**（含 304 万字节 gcode，可直接发给 Bambu Studio / H2D 打印） |
+| `slicer_out/luban_lock_project.3mf` | 未切片的工程文件（可在 Bambu Studio 里改参数重新切） |
+| `stl/luban_lock_step{1..6}_*.stl` | 6 个打印件 STL（mm 单位，二进制 STL，已含 0.15 mm 间隙，直接导进任意切片软件） |
+| `stl/report.json` | 每个 STL 的体积、面数、贴床面积、桥接面积、所选姿态 |
+| `assets/` | 实物照片（`gathered.jpg` 拼装完成、`exploded.jpg` 六根散件）、封面概念图 `hero_banner.jpg` 及裁切版 `photo_assembled.jpg` / `photo_pieces.jpg` |
+| `preview/parts_overview.png` | 6 个零件渲染一览（打印姿态、尺寸标注） |
+| `preview/assembly_steps.png` | 六步拼装示意图（彩色区分零件） |
+| `preview/assembly.gif` | 拼装动画 GIF |
+| `preview/assembled_wood.png` / `assembled_colored.png` | 拼装完成效果图（木质色 / 分色） |
+| `preview/assembled_reference.stl` | 6 件在装配坐标系下的合并预览模型（含 0.15 mm 间隙，仅作预览；打印请用 `stl/` 里的 6 个文件） |
+| `preview/sliced_plate.png` / `sliced_top.png` | 从切片 3mf 中提取的盘面缩略图与顶视图 |
+| `reference_voxels.json` | 从参考 STL 提取出的 6 × 6 × 6 体素坐标（共 104 格） |
+| `generate_luban_lock.py` | **主生成器**：体素 → 带间隙的压缩网格网格 → 6 个打印姿态 STL |
+| `extract_voxels.py` | 从参考 STL 射线投射提取体素（需先下载参考 STL，见「复现流程」） |
+| `verify_lock.py` | 装配顺序 / 互锁性 / 拆解顺序仿真验证 |
+| `verify_eroded.py` | 侵蚀后网格独立复查：无重叠、最小间隙 0.3000 mm、包络 0.15–59.85 mm |
+| `render_preview.py` | 正交投影扁平着色渲染器（numpy + Pillow） |
+| `render_assembly_gif.py` | 拼装动画 GIF 生成器 |
+| `make_project_3mf.py` | 生成 Bambu Studio 多对象工程 3mf（模板取自用户成功切片的工程设置） |
+| `analyze_stl.py` | 简易 STL 分析工具（bbox、体积） |
+
+## 想自己打 / 改？
+
+**直接打印**：下载 `slicer_out/luban_lock_yellow.gcode.3mf` → 在 Bambu Studio 中打开 → 发送到 H2D 即可（不需要任何额外设置；其他机型请用 6 个 STL 自行切片，PETG 参数参考上表）。
+
+**换颜色 / 换耗材**：`slicer_out/luban_lock_project.3mf` 或 6 个 STL 都可以直接在切片软件里改。
+
+**改尺寸或松紧**（只用 Python 标准库，无需第三方依赖）：
+
+```bash
+# 默认：单格 10 mm，每面内缩 0.15 mm（配合间隙 0.3 mm）
+python generate_luban_lock.py
+
+# 更松一点：每面内缩 0.2 mm（间隙 0.4 mm）
+python generate_luban_lock.py --clearance 0.2
+
+# 换个尺寸：单格 8 mm → 单根 16×16×48 mm
+python generate_luban_lock.py --unit 8 --clearance 0.15 --outdir stl_48mm
+```
+
+> 间隙 0.3 mm 是面向 FDM 打印的常用值；如果打出来偏紧/偏松，调 `--clearance` 重新生成 STL 再切片即可。
+
+## 复现流程
+
+```bash
+# 1) 下载 6 个参考 STL（见「参考与致谢」）到 reference_stl/，然后：
+python extract_voxels.py        # 射线投射提取 6×6×6 体素 → reference_voxels.json（104 格）
+python verify_lock.py           # 装配顺序无碰撞、全装后仅钥匙可动、贪心拆解
+# 2) 生成打印件
+python generate_luban_lock.py --unit 10 --clearance 0.15 --outdir stl
+python verify_eroded.py         # 独立复查：702 个侵蚀单元两两不重叠、最小间距 0.3000 mm
+# 3) 渲染 / 动画（需要 numpy + Pillow）
+python render_preview.py
+python render_assembly_gif.py
+# 4) 组装切片工程并切片（需要 Bambu Studio 与自己的模板工程）
+python make_project_3mf.py
+bambu-studio.exe --slice 0 --export-3mf luban_lock_export.3mf \
+  --outputdir slicer_out/test_export slicer_out/luban_lock_project.3mf
+```
+
+> `verify_eroded.py` 的结果：6 个零件共用 19 分片/轴的压缩网格；侵蚀后 702 个单元两两不重叠，最小盒间距 **0.3000 mm**，
+> 整体包络 x/y/z ∈ [0.15, 59.85]；每个 STL 独立检查：封闭流形、法向朝外、体积为正。
+
+## 参考与致谢
+
+- **结构与几何来源**：[Chinese Joinery 榫卯图志 · 鲁班锁](https://chinesejoinery.com/zh/luban-lock/)（作者：兰木）。
+  其中的六根鲁班锁免费 STL 是本站提取体素与验证装配顺序的几何依据；编号体系遵循 J. von Känel 的六根鲁班锁编号（本作选用 `{1, 256, 824, 928, 975, 1024}`）。
+  原站参考 STL 未随本仓库分发，如需复现第 1 步请前往原站下载；原站几何与编号归原作者所有，本仓库仅供个人学习与送礼制作，如需商用或转载请先取得原站许可并注明出处。
+- **切片参数**：来自一次已验证成功的 Bambu Lab H2D PETG 打印工程。
+- **封面图**：由 AI 生成的概念示意图（图中已标注），仅作宣传用途；下方实物照片、3D 渲染图与拼装动画均为真实模型 / 实物。

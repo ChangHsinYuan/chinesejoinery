@@ -1,0 +1,18 @@
+# python caches
+__pycache__/
+*.pyc
+
+# raw AI concept image (final composite is assets/hero_banner.jpg)
+vibe_images/
+
+# extracted template from the user's own sliced project (not redistributed)
+slicer_ref/
+
+# intermediate slicer files
+slicer_out/test_export/
+slicer_out/plate_1.gcode
+slicer_out/result.json
+result.json
+
+# reference STLs downloaded from chinesejoinery.com (not redistributed)
+reference_stl/
