@@ -9,6 +9,11 @@
 6 件 · 20 × 20 × 60 mm · PETG 黄 · 免支撑 · 52 g / 约 1 小时 45 分
 </p>
 
+<p align="center">
+<b>特别致谢</b> <a href="https://chinesejoinery.com/zh/luban-lock/">Chinese Joinery 榫卯图志 · 鲁班锁</a>（https://chinesejoinery.com/zh/luban-lock/）<br>
+本作的几何模型、六步装配顺序与编号体系（J. von Känel）均源自该站的免费六根鲁班锁资料，没有它就做不出这把锁。
+</p>
+
 ---
 
 ## 实物实拍
@@ -144,7 +149,7 @@ python generate_luban_lock.py --unit 8 --clearance 0.15 --outdir stl_48mm
 ## 复现流程
 
 ```bash
-# 1) 下载 6 个参考 STL（见「参考与致谢」）到 reference_stl/，然后：
+# 1) 下载 6 个参考 STL（见「致谢与参考」）到 reference_stl/，然后：
 python extract_voxels.py        # 射线投射提取 6×6×6 体素 → reference_voxels.json（104 格）
 python verify_lock.py           # 装配顺序无碰撞、全装后仅钥匙可动、贪心拆解
 # 2) 生成打印件
@@ -162,10 +167,10 @@ bambu-studio.exe --slice 0 --export-3mf luban_lock_export.3mf \
 > `verify_eroded.py` 的结果：6 个零件共用 19 分片/轴的压缩网格；侵蚀后 702 个单元两两不重叠，最小盒间距 **0.3000 mm**，
 > 整体包络 x/y/z ∈ [0.15, 59.85]；每个 STL 独立检查：封闭流形、法向朝外、体积为正。
 
-## 参考与致谢
+## 致谢与参考
 
-- **结构与几何来源**：[Chinese Joinery 榫卯图志 · 鲁班锁](https://chinesejoinery.com/zh/luban-lock/)（作者：兰木）。
-  其中的六根鲁班锁免费 STL 是本站提取体素与验证装配顺序的几何依据；编号体系遵循 J. von Känel 的六根鲁班锁编号（本作选用 `{1, 256, 824, 928, 975, 1024}`）。
+- **特别致谢**：[Chinese Joinery 榫卯图志 · 鲁班锁](https://chinesejoinery.com/zh/luban-lock/)（<https://chinesejoinery.com/zh/luban-lock/>，作者：兰木）。
+  感谢原站免费公开六根鲁班锁的 STL 与装配说明：本作的 6×6×6 体素几何提取自原站 STL，六步装配顺序、进给方向验证与拆解顺序也以原站说明为基准，编号体系遵循 J. von Känel 的六根鲁班锁编号（本作选用 `{1, 256, 824, 928, 975, 1024}`）。
   原站参考 STL 未随本仓库分发，如需复现第 1 步请前往原站下载；原站几何与编号归原作者所有，本仓库仅供个人学习与送礼制作，如需商用或转载请先取得原站许可并注明出处。
 - **切片参数**：来自一次已验证成功的 Bambu Lab H2D PETG 打印工程。
 - **封面图**：由 AI 生成的概念示意图（图中已标注），仅作宣传用途；下方实物照片、3D 渲染图与拼装动画均为真实模型 / 实物。
