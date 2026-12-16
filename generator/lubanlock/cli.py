@@ -1,0 +1,302 @@
+"""命令行入口：python -m lubanlock {gen,solve,verify,export} ...
+
+四个动词：
+- gen     按 seed 生成一个六根锁 puzzle.json；
+- solve   读取 puzzle.json，打印装配态自由度 / level / 最优步 / 逃逸拆解统计；
+- verify  校验 puzzle.json（格式、连通、求解器重算对账、可打印性，可选 BurrTools 对拍）；
+- export  puzzle.json → STL + report.json / Bambu Studio 3mf / 拼装动画 GIF。
+"""
+import argparse
+import os
+import time
+
+from .exporter import DEFAULT_TEMPLATE, export_3mf, export_gif, export_stl, _safe_name
+from .fastsolver import BitSolver
+from .generator import FAMILY_BURR6, generate_puzzle
+from .pieces import is_connected
+from .printability import piece_report, printability_ok
+from .puzzle import assembled_cells, load_puzzle, validate_puzzle, write_puzzle
+from .solver import DIRECTIONS
+
+
+def _fmt_moves(moves):
+    if not moves:
+        return '卡死'
+    parts = []
+    for name in DIRECTIONS:
+        if name in moves:
+            lim = moves[name]
+            parts.append(f'{name}:脱出' if lim is None else f'{name}:{lim}格')
+    return ' '.join(parts)
+
+
+def _fmt_step(ids, idx, direction, steps):
+    s = '脱出' if steps is None else f'{steps} 格'
+    return f'{ids[idx]} {direction} ({s})'
+
+
+def _print_dof(ids, dof):
+    for i, pid in enumerate(ids):
+        print(f'  {pid:>10}  {_fmt_moves(dof[i])}')
+
+
+def cmd_gen(args):
+    t0 = time.time()
+    try:
+        puzzle, info = generate_puzzle(
+            seed=args.seed, family=FAMILY_BURR6, min_level=args.level,
+            mode=args.mode, require_unique=not args.no_unique,
+            printable=not args.no_printable, unit=args.unit,
+            clearance=args.clearance, pre_moves=args.pre_moves,
+            max_attempts=args.max_attempts, max_depth=args.max_depth,
+            max_states=args.max_states, name=args.name)
+    except (RuntimeError, ValueError) as exc:
+        print(f'生成失败：{exc}')
+        return 1
+    dt = time.time() - t0
+    out = args.out or f'{puzzle["id"]}.json'
+    parent = os.path.dirname(os.path.abspath(out))
+    os.makedirs(parent, exist_ok=True)
+    write_puzzle(puzzle, out)
+    errors = validate_puzzle(puzzle)
+    ids = [p['id'] for p in puzzle['pieces']]
+    prov = puzzle['provenance']
+    sol = puzzle['solution']
+    print(f'生成完成：{puzzle["id"]}  （{dt:.2f} s，seed={args.seed}，'
+          f'mode={prov["mode"]}，min_level={args.level}）')
+    print(f'  输出：{out}  （schema v{puzzle["schema_version"]}，'
+          f'validate {"通过" if not errors else "失败: " + "; ".join(errors)}）')
+    print(f'  零件（按拼装顺序，共 {len(ids)} 件）：')
+    print_map = prov.get('printability') or {}
+    for i, pid in enumerate(ids):
+        rep = print_map.get(pid)
+        n_cells = len(puzzle['pieces'][i]['cells'])
+        if rep:
+            sx, sy, sz = rep['size_mm']
+            print(f'    {i + 1}. {pid:<10} {n_cells:>2} 格  '
+                  f'{sx:.1f}×{sy:.1f}×{sz:.1f} mm  体积 {rep["volume_cm3"]:.2f} cm³  '
+                  f'床面 {rep["bed_contact_cm2"]:.2f} cm²  桥接 {rep["bridge_cm2"]:.2f} cm²')
+        else:
+            print(f'    {i + 1}. {pid:<10} {n_cells:>2} 格')
+    dof_named = puzzle['labels']['dof_assembled']
+    movable = [(pid, m) for pid, m in dof_named.items() if m]
+    print('  装配态自由度：' + ('无零件可动' if not movable else '；'.join(
+        f'{pid} 可 {_fmt_moves(m)}' for pid, m in movable)))
+    opt = '、'.join(
+        f'{mv["piece"]} {mv["direction"]} ({"脱出" if mv["steps"] is None else str(mv["steps"]) + " 格"})'
+        for mv in sol['optimal_moves'])
+    print(f'  求解：level={sol["level"]}  n_optimal={sol["n_optimal"]}  最优步：{opt}')
+    eo = sol['escape_orders']
+    print(f'  逃逸拆解：{eo["count"]} 序列 / {eo["piece_order_count"]} 零件顺序')
+    tot = prov['generation']['total']
+    print(f'  生成统计：plans={tot["plans"]} feasible={tot["feasible_plans"]} '
+          f'completions={tot["completions"]} evaluated={tot["evaluated"]} '
+          f'rejected={prov["generation"]["rejected"]}')
+    return 0
+
+
+def cmd_solve(args):
+    puzzle = load_puzzle(args.puzzle)
+    ids = [p['id'] for p in puzzle['pieces']]
+    pieces = assembled_cells(puzzle)
+    bs = BitSolver(pieces)
+    t0 = time.time()
+    dof = bs.analyze_assembled()
+    print(f'拼图：{puzzle.get("id")}  零件：{", ".join(ids)}')
+    print('装配态自由度（可动方向: 最大滑格数，脱出=无限）：')
+    _print_dof(ids, dof)
+    try:
+        res = bs.solve_level(max_depth=args.max_depth, max_states=args.max_states)
+    except RuntimeError as exc:
+        print(f'求解失败：{exc}')
+        return 1
+    opt = '、'.join(_fmt_step(ids, i, d, k) for i, d, k in res.optimal_moves)
+    print(f'level={res.level}  n_optimal={res.n_optimal}  状态数={res.states_explored}  '
+          f'最优步：{opt}')
+    orders = bs.count_escape_orders()
+    print(f'逃逸拆解：{orders.count} 序列 / {orders.piece_order_count} 零件顺序'
+          f'  ({time.time() - t0:.2f} s)')
+    if orders.example:
+        seq = ' → '.join(f'{ids[i]}{d}' for i, d in orders.example)
+        print(f'  示例：{seq}')
+    return 0
+
+
+def cmd_verify(args):
+    puzzle = load_puzzle(args.puzzle)
+    ids = [p['id'] for p in puzzle['pieces']]
+    pieces = assembled_cells(puzzle)
+    results = []
+
+    def check(name, ok, detail=''):
+        results.append((name, bool(ok), detail))
+        print(f'  [{"PASS" if ok else "FAIL"}] {name}' + (f'：{detail}' if detail else ''))
+
+    print(f'校验 {args.puzzle}（{puzzle.get("id")}，{len(ids)} 件）')
+    errors = validate_puzzle(puzzle)
+    check('schema / 几何', not errors, '; '.join(errors) if errors else '无重叠、全在盒内、labels.n_cells 一致')
+    bad = [pid for pid, cells in zip(ids, pieces) if not is_connected(cells)]
+    check('零件连通', not bad, '全部面连通' if not bad else f'不连通: {bad}')
+
+    bs = BitSolver(pieces)
+    dof = bs.analyze_assembled()
+    dof_named = {ids[i]: {d: dof[i][d] for d in dof[i]} for i in range(len(ids))}
+    check('labels.dof_assembled 对账',
+          dof_named == puzzle['labels']['dof_assembled'],
+          '与求解器重算一致' if dof_named == puzzle['labels']['dof_assembled']
+          else f'重算={dof_named}')
+
+    sol = puzzle['solution']
+    try:
+        res = bs.solve_level(max_depth=args.max_depth, max_states=args.max_states)
+        moves = [{'piece': ids[i], 'direction': d, 'steps': k} for i, d, k in res.optimal_moves]
+        check('solution.level / n_optimal / optimal_moves',
+              (res.level, res.n_optimal, moves)
+              == (sol['level'], sol['n_optimal'], sol['optimal_moves']),
+              f'level={res.level} n_optimal={res.n_optimal}')
+    except RuntimeError as exc:
+        check('solution.level / n_optimal / optimal_moves', False, str(exc))
+
+    orders = bs.count_escape_orders()
+    example = [{'piece': ids[i], 'direction': d} for i, d in orders.example] \
+        if orders.example else None
+    eo = sol['escape_orders']
+    check('solution.escape_orders',
+          (orders.count, orders.piece_order_count, example)
+          == (eo['count'], eo['piece_order_count'], eo['example']),
+          f'{orders.count} 序列 / {orders.piece_order_count} 零件顺序')
+
+    reps = [piece_report(cells, args.unit, args.clearance) for cells in pieces]
+    geo_ok = all(r['closed'] and r['oriented'] and r['volume_cm3'] > 0 for r in reps)
+    print_ok = all(printability_ok(r, max_bridge_cm2=args.max_bridge_cm2,
+                                   min_bed_cm2=args.min_bed_cm2) for r in reps)
+    check('可打印性网格', geo_ok, '侵蚀后网格闭合、朝向一致、体积 > 0')
+    check('可打印性过滤', print_ok,
+          f'最大桥接 {max(r["bridge_cm2"] for r in reps):.2f} cm²（阈值 {args.max_bridge_cm2}），'
+          f'最小床面 {min(r["bed_contact_cm2"] for r in reps):.2f} cm²（阈值 {args.min_bed_cm2}）')
+
+    if args.oracle:
+        import tempfile
+
+        from .burrtools import find_burrtxt, puzzle_to_xmpuzzle, run_burrtxt
+        exe = find_burrtxt()
+        if exe is None:
+            print('  [SKIP] BurrTools 对拍：未找到 burrTxt')
+        else:
+            with tempfile.TemporaryDirectory() as tmp:
+                xm = os.path.join(tmp, 'puzzle.xmpuzzle')
+                puzzle_to_xmpuzzle(puzzle, xm)
+                bt = run_burrtxt(xm, exe=exe)
+            check('BurrTools 对拍', bt.level == sol['level'] and bt.assemblies >= 1,
+                  f'assemblies={bt.assemblies} solutions={bt.solutions} level={bt.level}')
+
+    n_fail = sum(1 for _, ok, _ in results if not ok)
+    if n_fail:
+        print(f'结果：{n_fail} 项失败 / 共 {len(results)} 项')
+        return 1
+    print(f'结果：全部通过（{len(results)} 项）')
+    return 0
+
+
+def cmd_export(args):
+    puzzle = load_puzzle(args.puzzle)
+    outdir = args.outdir
+    any_flag = args.stl or args.m3mf or args.gif or args.all
+    do_stl = args.all or args.stl or not any_flag
+    do_3mf = args.all or args.m3mf or not any_flag
+    do_gif = args.all or args.gif
+    base = os.path.splitext(_safe_name(str(puzzle.get('id', 'puzzle'))))[0]
+    print(f'导出 {args.puzzle}（{puzzle.get("id")}）→ {outdir}')
+    if do_stl:
+        res = export_stl(puzzle, outdir, unit=args.unit, clearance=args.clearance,
+                         prefix=args.prefix)
+        print(f'  STL × {len(res["files"])}：{os.path.basename(res["report_path"])} + '
+              + ', '.join(os.path.basename(f) for f in res['files']))
+        for rec in res['report']['pieces']:
+            print(f'    {rec["step"]:<6} {rec["piece"]:<10} '
+                  f'{rec["size_mm"][0]:.1f}×{rec["size_mm"][1]:.1f}×{rec["size_mm"][2]:.1f} mm  '
+                  f'桥接 {rec["bridge_cm2"]:.2f} cm²  床面 {rec["bed_contact_cm2"]:.2f} cm²')
+    if do_3mf:
+        template_cfg = args.template
+        if template_cfg is None:
+            template_cfg = DEFAULT_TEMPLATE
+        if template_cfg == 'none':
+            template_cfg = ''
+        path = os.path.join(outdir, f'{base}.3mf')
+        info = export_3mf(puzzle, path, unit=args.unit, clearance=args.clearance,
+                          template_cfg=template_cfg, cols=args.cols)
+        print(f'  3mf：{path}（{info["n_pieces"]} 件，面数 {sum(info["faces"])}，'
+              f'切片模板：{"已复用" if info["has_settings"] else "无（仅几何）"}）')
+    if do_gif:
+        path = os.path.join(outdir, 'assembly.gif')
+        try:
+            info = export_gif(puzzle, path, unit=args.unit, clearance=args.clearance,
+                              title=args.gif_title)
+        except ImportError as exc:
+            print(f'  GIF 导出失败：{exc}')
+            return 1
+        print(f'  GIF：{path}（{info["n_frames"]} 帧，拼装顺序 '
+              f'{" → ".join(info["order"])}，{info["size_bytes"] / 1024:.0f} KB）')
+    print('导出完成。')
+    return 0
+
+
+def build_parser():
+    p = argparse.ArgumentParser(
+        prog='python -m lubanlock', description='鲁班锁生成器 CLI（gen / solve / verify / export）')
+    sub = p.add_subparsers(dest='command', required=True)
+
+    g = sub.add_parser('gen', help='按约束生成一个六根锁 puzzle.json')
+    g.add_argument('--seed', type=int, default=0)
+    g.add_argument('--out', default=None, help='输出 puzzle.json 路径（默认 <id>.json）')
+    g.add_argument('--level', type=int, default=1, help='最小 level（burr6 经典骨架实测为 1）')
+    g.add_argument('--mode', choices=['keyed', 'proper', 'any'], default=None)
+    g.add_argument('--no-unique', action='store_true', help='不要求唯一装配')
+    g.add_argument('--no-printable', action='store_true', help='不做可打印性过滤')
+    g.add_argument('--pre-moves', type=int, default=None)
+    g.add_argument('--max-attempts', type=int, default=2000)
+    g.add_argument('--max-depth', type=int, default=8)
+    g.add_argument('--max-states', type=int, default=200_000)
+    g.add_argument('--unit', type=float, default=10.0, help='体素边长 mm')
+    g.add_argument('--clearance', type=float, default=0.15, help='单面向内侵蚀 mm')
+    g.add_argument('--name', default=None)
+    g.set_defaults(func=cmd_gen)
+
+    s = sub.add_parser('solve', help='求解 puzzle.json 并打印自由度 / level / 逃逸拆解')
+    s.add_argument('puzzle')
+    s.add_argument('--max-depth', type=int, default=20)
+    s.add_argument('--max-states', type=int, default=2_000_000)
+    s.set_defaults(func=cmd_solve)
+
+    v = sub.add_parser('verify', help='校验 puzzle.json 并重算对账（可选 BurrTools 对拍）')
+    v.add_argument('puzzle')
+    v.add_argument('--unit', type=float, default=10.0)
+    v.add_argument('--clearance', type=float, default=0.15)
+    v.add_argument('--max-bridge-cm2', type=float, default=0.0)
+    v.add_argument('--min-bed-cm2', type=float, default=0.0)
+    v.add_argument('--max-depth', type=int, default=20)
+    v.add_argument('--max-states', type=int, default=2_000_000)
+    v.add_argument('--oracle', action='store_true', help='同时跑 BurrTools 对拍')
+    v.set_defaults(func=cmd_verify)
+
+    e = sub.add_parser('export', help='导出 STL / 3mf / GIF')
+    e.add_argument('puzzle')
+    e.add_argument('--outdir', default='export')
+    e.add_argument('--stl', action='store_true', help='二进制 STL + report.json')
+    e.add_argument('--3mf', dest='m3mf', action='store_true', help='Bambu Studio 3mf 工程')
+    e.add_argument('--gif', action='store_true', help='拼装动画 GIF（需 numpy + Pillow）')
+    e.add_argument('--all', action='store_true', help='三种都导出')
+    e.add_argument('--unit', type=float, default=10.0)
+    e.add_argument('--clearance', type=float, default=0.15)
+    e.add_argument('--prefix', default='step', help='STL 文件名前缀（step1_<id>.stl）')
+    e.add_argument('--cols', type=int, default=3, help='3mf 摆盘列数')
+    e.add_argument('--template', default=None,
+                   help='project_settings.config 模板路径；none 表示只写几何')
+    e.add_argument('--gif-title', default=None)
+    e.set_defaults(func=cmd_export)
+    return p
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    return args.func(args)

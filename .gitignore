@@ -16,3 +16,9 @@ result.json
 
 # reference STLs downloaded from chinesejoinery.com (not redistributed)
 reference_stl/
+
+# local third-party oracle (BurrTools binaries, GPL; not redistributed)
+generator/.tools/
+
+# scratch outputs from local runs
+generator/out/
