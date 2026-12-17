@@ -4,6 +4,50 @@
 > 使用指南：[USAGE.md](USAGE.md)；能力边界与生成算法：[DESIGN.md](DESIGN.md)。
 > 相关：`../assembly/`（第 2 步 零件装配数据集）；`../`（六根锁礼物工程，提供基准数据和打印管线）。
 
+## 效果预览（seed 0 示例）
+
+### 六杆（`examples/generated_seed0/`）
+
+装配态（颜色 = 6 件：`1` 24 格、`103` 20 格、`188` 18 格、`1024#`×3 14 格；装配态仅 `1` 号可沿 ±y 脱出，level = 1）：
+
+![装配态（彩色 6 件）](examples/generated_seed0/preview/01_assembled_colored.png)
+
+零件一览（打印姿态，0.15 mm 侵蚀后 59.7×19.7×19.7 mm，桥接 0）：
+
+![零件一览](examples/generated_seed0/preview/03_parts_overview.png)
+
+拼装 6 步（由逃逸拆解倒序：1024#3 → 188 → 1024#2 → 1024 → 103 → 1）：
+
+![拼装步骤](examples/generated_seed0/preview/04_assembly_steps.png)
+
+拼装动画（61 帧，`assembly.gif`）：
+
+![拼装动画](examples/generated_seed0/assembly.gif)
+
+其余预览见 `examples/generated_seed0/preview/`：`02_assembled_view2.png`（另一视角）、`05_gif_frames.png`（GIF 抽帧）。
+
+### 九杆（`examples/generated_burr9_seed0/`）
+
+同一套生成器换 `--family burr9`（10×10×10 盒、9 根 2×2×10 杆 3+4+2 排布；seed 0 默认参数，唯一装配）。
+
+装配态（颜色 = 9 件：`p00be204f` 31 格、`p0e638baa`×4 30 格、`p18115d29` 29 格、`p51a221d8` 32 格、`p54b65df0` 40 格 = key、`pf1d60887` 36 格；装配态仅 key 可沿 ±x 脱出，level = 1）：
+
+![九杆装配态（彩色 9 件）](examples/generated_burr9_seed0/preview/01_assembled_colored.png)
+
+零件一览（9 件打印姿态，99.7×19.7×19.7 mm，桥接 0）：
+
+![九杆零件一览](examples/generated_burr9_seed0/preview/03_parts_overview.png)
+
+拼装 9 步（由逃逸拆解倒序）：
+
+![九杆拼装步骤](examples/generated_burr9_seed0/preview/04_assembly_steps.png)
+
+拼装动画（91 帧，`assembly.gif`）：
+
+![九杆拼装动画](examples/generated_burr9_seed0/assembly.gif)
+
+其余预览见 `examples/generated_burr9_seed0/preview/`：`02_assembled_view2.png`、`05_gif_frames.png`。
+
 ## 目标
 
 输入约束（零件族、数量、包围盒、对称性、难度/互锁要求、可打印性），输出一个互锁体素拼装谜题：
@@ -98,21 +142,26 @@ python -m lubanlock verify examples/generated_seed0/puzzle.json [--oracle]
 python -m lubanlock export examples/generated_seed0/puzzle.json --outdir out --stl --3mf --gif
 ```
 
-- `gen` 选项：`--seed --out --level --mode {keyed,proper,any} --no-unique --no-printable --pre-moves --max-attempts --unit --clearance --name`；
+- `gen` 选项：`--seed --family {burr6,burr9} --out --level --mode {keyed,proper,any} --no-unique --no-printable --pre-moves --max-attempts --unit --clearance --name`；
 - `export` 不给格式默认 STL+3mf；`--template none` 写纯几何 3mf；`--all` 三种全出；GIF 需 numpy + Pillow；
 - `verify` 非零退出码表示有失败项（`--oracle` 额外跑 BurrTools 对拍）。
 
 ### 生成算法（M2 实现，`lubanlock/generator.py`）
 
-经典六杆骨架：6 根 2×2×6 柱沿三轴各 2 根，盒 6×6×6，骨架 104 格；32 个「受争议」格（被 ≥2 根杆覆盖）归谁决定零件形状，其余格归属固定，每格候选 2–3 支。
+骨架：`RodSkeleton(dims, slots)` 通用，`family` 选一套 slot——
+- `burr6` 经典六杆：6 根 2×2×6 柱沿三轴各 2 根，盒 6×6×6，骨架 104 格（32 个受争议格）；
+- `burr9` 九杆（chinesejoinery 九根锁 / cashlo Zhuge Liang 3.0 的 3+4+2 错位排布）：2 根 x 向 + 4 根 y 向 + 3 根 z 向 2×2×10 杆，盒 10×10×10，骨架 288 格（56 个受争议格，每根杆长 10、彼此错开 1 格）。
+
+「受争议」格 = 被 ≥2 根杆覆盖，归谁决定零件形状，其余格归属固定，每格候选 2–3 支。
 
 1. 采样拆解计划 `sample_plan(rng)`：`pre_moves` 个有界滑动宏步 + 逐根脱出（每步指定件 / 方向 / 步数）；
 2. 约束传播 `_apply_move_constraints`：每步滑行路径上「会撞的格对」做弧一致性（`domain(c)=={i}` ⇒ 从 `domain(c+s·d)` 去掉 `j`，反之亦然），任何域清空 ⇒ 计划不可行；
 3. 连通剪枝 `_connectable_ok`：每件的强制格（`domain=={i}`）在「可能格」子图里必须连通；
 4. 补全 `_completions`：对自由格穷举（上限 4096，超了随机抽），再滤连通；
-5. 求解器过滤 `evaluate_pieces`：连通 / 不重叠 → 装配态自由度（keyed：恰 1 件可动、单轴、有脱出；proper：无脱出；拒收任一状态多轴可动）→ `BitSolver.solve_level`（level ≥ min_level；死锁 = `unsolvable` 拒收）→ `count_escape_orders` → `solve_assemblies(canonical=True, limit=2) == 1`（唯一装配）；
-6. 可打印性过滤：`piece_report` 每件 0.15 mm 侵蚀 → `printability_ok`（网格闭合、定向、体积 > 0、桥接 ≤ `max_bridge_cm2`、床面 ≥ `min_bed_cm2`）；
-7. 输出 `puzzle.json`（provenance 带 seed / 版本 / 骨架 / 计划 / 每件可打印性 / 生成统计）。
+5. 计划核验 `_plan_conflict_free`：按计划逐步模拟平移，补全出的零件必须真能走通计划（弧一致性只传播「确定归属」的格对，自由格之间的冲突靠这步兜底）；
+6. 求解器过滤 `evaluate_pieces`：连通 / 不重叠 → 装配态自由度（keyed：恰 1 件可动、单轴、有脱出；proper：无脱出；拒收任一状态多轴可动）→ `BitSolver.solve_level`（level ≥ min_level；死锁 = `unsolvable` 拒收）→ `count_escape_orders` → `solve_assemblies(canonical=True, limit=2) == 1`（唯一装配）；
+7. 可打印性过滤：`piece_report` 每件 0.15 mm 侵蚀 → `printability_ok`（网格闭合、定向、体积 > 0、桥接 ≤ `max_bridge_cm2`、床面 ≥ `min_bed_cm2`）；
+8. 输出 `puzzle.json`（provenance 带 seed / 版本 / 骨架 / 计划 / 每件可打印性 / 生成统计）。
 
 实测（本机 Windows，无 GPU，`D:/miniconda/python.exe`）：
 
@@ -120,17 +169,20 @@ python -m lubanlock export examples/generated_seed0/puzzle.json --outdir out --s
 - seeds 0–9：全部成功（0.38–3.47 s/个），10 个锁互不相同，均为 keyed level-1、唯一装配、无桥接；逃逸序列数 576–4512 / 10–32 种零件顺序；零件格数常见 24+20+18+14×3、24+20+16+16+14+14 等。
 - BurrTools 计数口径备注：`burrTxt -d -q` 的 assemblies 把同形零件按标签区分（seed 0 三件 1024 同形 → BurrTools 报 3 assemblies = 3 个标签轨道；我们 canonical 模区域对称 + 同形件互换 = 1）；`verify --oracle` 因此只比对 level 与「可装配（assemblies ≥ 1）」，不比 assembly 计数。
 - 已知限制：在经典 6 杆**实心**骨架上，`min_level≥2` / `mode='proper'` 搜 150 个计划（pre_moves 1/2）全部失败（补齐的连通完成全是 level-1 `not_proper` 或死锁）——与 Cutler「实心六杆锁 level 全为 1」的穷举结论一致。API 保留 `mode='proper'` 与 `min_level` 过滤，换骨架（非实心 / 更多杆）才可能出 level≥2。
+- burr9 实测（`--family burr9`）：seed 0 默认参数（唯一装配 + 可打印）88.7 s：9 件 `p00be204f`(31格) / `p0e638baa`×4(30格) / `p18115d29`(29格) / `p51a221d8`(32格) / `p54b65df0`(40格) / `pf1d60887`(36格)，每件 99.7×19.7×19.7 mm、桥接 0、床面 16.61–19.64 cm²；装配态仅 `p54b65df0` 可 ±x 脱出；level=1；逃逸拆解 51840 序列 / 324 零件顺序；`verify --oracle` 8 项 PASS（BurrTools 判 level=1、assemblies=24）。耗时大头是唯一装配检查（`solve_assemblies` 在 10×10×10 / 288 格上每个候选约 3 s）；`--no-unique` 时 seeds 0–9 全部 0.42–2.90 s 成功，均为 keyed level-1、可打印、逃逸序列 2304–709632；10 个 seed 出 9 把不同的锁（seed 4/5 撞成同一把），且 10/10 都不同于 chinesejoinery 参考九根锁（288 格 vs 280 格；每把只有 2–5 件与参考同形，9 件集合无一相等）。
+- 九杆参考与限制：chinesejoinery 九根锁（九柱 / 第三代孔明锁，cashlo Zhuge Liang Puzzle 3.0，CC BY-SA 4.0）正是 3+4+2 错位骨架 2×2×10，14 步拆解里后半段要**多件同时平移**（如 6、7 号一起下移 10 格）；我们只支持单件轴向平移 move，所以参考锁的 level=2 可复现（4 号 +x 1 格 → 9 号 +z 脱出；BurrTools 同判 2），但单件逃逸拆解序列 = 0（完整拆解需多件同时 move，尚未实现）。`proper` / `min_level≥2` 九杆也还没打通（采样 25000 个补全连通的 53 个全是 `not_proper`）。
 
 ### 导出（`lubanlock/exporter.py` + `lubanlock/printability.py`）
 
 - STL：每件 0.15 mm 侵蚀、长轴沿 X 平放、4 个滚转里挑「床面最大 / 悬空最小」、z_min=0、XY 居中；写二进制 STL + `report.json`（尺寸 / 三角数 / 体积 / 床面 / 桥接 / 姿态）。与根 `stl/report.json` 逐字段对拍一致（bed 舍入 11.761 vs 11.76）。
 - 3mf：Bambu Studio 工程结构（对齐根 `make_project_3mf.py`）：`3D/Objects/object_1.model` 存网格、`3D/3dmodel.model` 组件 + 摆盘平移、`Metadata/model_settings.config` 零件名 / extruder=2 / 装配实例、`Metadata/project_settings.config` 复用本机切片模板（默认 `slicer_ref/V2_yellow/Metadata/project_settings.config`，不存在时只写几何；模板不入库）、`Metadata/filament_sequence.json`；默认摆盘中心与根 `POSITIONS` 一致 `(105,138),(175,138),(245,138),(105,182),(175,182),(245,182)`。
 - GIF：取直接脱出序列倒序拼装（每件沿脱出反方向滑入），numpy + Pillow 渲染（可选依赖，缺失时 `export_gif` 抛 ImportError，CLI 给提示）；本机 base 环境无 numpy/PIL，GIF 用 `D:/miniconda/envs/rc-py312/python.exe` 实测（`tests/test_m2.py` 在缺依赖时自动 skip / 检查 ImportError）。
-- 示例产物：`examples/generated_seed0/`（`puzzle.json`、`report.json` + 6 个 STL、`gen-burr6-seed0.3mf`（纯几何）、`assembly.gif` 61 帧约 620 KB）。
+- 示例产物：`examples/generated_seed0/`（`puzzle.json`、`report.json` + 6 个 STL、`gen-burr6-seed0.3mf`（纯几何）、`assembly.gif` 61 帧约 620 KB、`preview/01…05_*.png`）；九杆示例 `examples/generated_burr9_seed0/`（`puzzle.json`、`report.json` + 9 个 STL、`gen-burr9-seed0.3mf`（纯几何）、`assembly.gif` 91 帧约 942 KB、`preview/01…05_*.png`）。
 
 ## 相关理论与工具
 
 - von Känel 编号：编号 = 1 + 被挖掉 cubie 的二进制权重和（2×2×6 棱柱）；chinesejoinery 编号同源。
+- chinesejoinery 九根锁（九柱 / 第三代孔明锁，cashlo Zhuge Liang Puzzle 3.0，CC BY-SA 4.0）：9 根 2×2×10 杆按 3+4+2 错位排布（盒 10×10×10，骨架 288 格 / 56 争议格，参考成品 280 格——8 个争议格谁都不占）；14 步拆解、level 2，含多件同时移动。
 - Bill Cutler（1975 起）六根锁穷举：837 种零件；约 35,657,131,235 种相容摆法，约 59.5 亿种可构造；实心锁 119,979 种；notchable 59 种（25 种用于实心锁）；weight 12–32，六根和 > 32 不可能构成合法锁；实心锁 level 全为 1。
 - BurrTools（Röver；GitHub fork `burr-tools/burr-tools`，GPL-3.0，v0.8.0）：assembler 用 DLX/exact cover + Cutler 思想；disassembler 用 Cutler 算法；Python 模块（`Puzzle` / `Shape` / `Problem` / `solve` → `Solution.level`、`moves_text`、`total_moves`、`placements`）；`.xmpuzzle` 格式；piece generation；STL 导出。
 - 图形学：Making Burr Puzzles from 3D Models（Xin 等，ACM TOG）；Recursive Interlocking Puzzles（Song / Fu / Cohen-Or，SIGGRAPH Asia 2012）；Computational Design of Twisty Joints and Puzzles（Sun / Zheng，SIGGRAPH 2015）。
@@ -146,6 +198,7 @@ python -m lubanlock export examples/generated_seed0/puzzle.json --outdir out --s
 - [x] M1c：位掩码加速求解器 `lubanlock/fastsolver.py` + `tests/test_fastsolver.py`：网格带余量、bit 索引 `ix + sx*(iy + sy*iz)`、平移 = 位移、碰撞 = 按位与、`occ & ~mask` 求其它件占用；`BitSolver` 提供 state_info / analyze_assembled / subset_slide_info / solve_level / count_escape_orders，越界自动加倍余量重试。与集合版逐项一致（参考锁、level-2、死锁例 + 20 个随机小拼图 90+ 合法状态模糊对拍）；小例上快约 3–4 倍（参考锁 (1,2,1) 装配分析 2.41→0.72 ms、escape orders 4.1→1.7 ms）
 - [x] M1：限定族枚举（2×2×L 柱形件；对称剪枝；canonical ID；计数统计）—— 总里程碑，含 M1a/b/c
 - [x] M2：带约束定向生成 + 可打印性过滤（0.15 mm 侵蚀、禁桥接）+ STL / 3mf / gif 导出 + CLI：`lubanlock/printability.py`、`generator.py`、`exporter.py`、`cli.py`（`python -m lubanlock {gen,solve,verify,export}`），测试 `tests/test_m2.py`（20 个）；实测与已知限制见上「生成算法」「导出」「CLI」三节；示例 `examples/generated_seed0/`
+- [x] M2.5：九杆族 `burr9`（`--family burr9`）：10×10×10 九杆槽位（chinesejoinery 九根锁 3+4+2 排布）；`_plan_conflict_free` 计划核验（修补自由格冲突漏检）；可打印性 `eroded_grid` 泛化到任意边长（原写死 6×6×6）；测试 `tests/test_burr9.py`（9 个）；实测见上；示例 `examples/generated_burr9_seed0/`，预览渲染脚本 `scripts/render_preview.py`
 - [ ] 开源仓库包装（README、许可证、测试）
 
 ## 待定

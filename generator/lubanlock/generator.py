@@ -23,7 +23,8 @@ from .puzzle import build_puzzle
 from .solver import DIRECTIONS
 
 FAMILY_BURR6 = 'burr6'
-GENERATOR_VERSION = '0.2'
+FAMILY_BURR9 = 'burr9'
+GENERATOR_VERSION = '0.3'
 
 # 经典六杆骨架（与 chinesejoinery 六根锁排布一致）：
 # slot = (axis, lo_a, lo_b)；a、b 是除 axis 外按升序的另外两轴，截面 = [lo, lo+1]^2
@@ -32,6 +33,15 @@ BURR6_SLOTS = (
     (0, 2, 1), (0, 2, 3),   # x 向两根：截面 (y,z) 起点
     (1, 1, 2), (1, 3, 2),   # y 向两根：截面 (x,z) 起点
     (2, 2, 1), (2, 2, 3),   # z 向两根：截面 (x,y) 起点
+)
+
+# 九杆骨架（chinesejoinery 九根锁 / cashlo Zhuge Liang Puzzle 3.0 的 3+4+2 错位排布）：
+# 2 根 x 向 + 4 根 y 向 + 3 根 z 向，2×2×10 杆，彼此错开 1 格；盒 10×10×10
+BURR9_DIMS = (10, 10, 10)
+BURR9_SLOTS = (
+    (0, 5, 4), (0, 3, 4),                         # x 向 2 根：截面 (y,z) 起点
+    (1, 3, 3), (1, 5, 5), (1, 3, 5), (1, 5, 3),   # y 向 4 根：截面 (x,z) 起点
+    (2, 4, 4), (2, 2, 4), (2, 6, 4),              # z 向 3 根：截面 (x,y) 起点
 )
 
 _ALL_DIRS = ('+x', '-x', '+y', '-y', '+z', '-z')
@@ -79,6 +89,13 @@ class RodSkeleton:
 
 def burr6_skeleton():
     return RodSkeleton(BURR6_DIMS, BURR6_SLOTS)
+
+
+def burr9_skeleton():
+    return RodSkeleton(BURR9_DIMS, BURR9_SLOTS)
+
+
+_SKELETONS = {FAMILY_BURR6: burr6_skeleton, FAMILY_BURR9: burr9_skeleton}
 
 
 # ------------------------------------------------------------ propagation
@@ -253,6 +270,40 @@ def _pieces_from_owner(owner, n_slots):
     return pieces
 
 
+def _plan_conflict_free(pieces, moves, dims):
+    """按计划逐步模拟平移，检查每一步路径都无碰撞（steps=None 为脱出）。
+
+    弧一致性传播只强制「确定归属」的格对，剩余自由格之间的冲突靠这一步兜底：
+    补全出的零件形状必须真正走通计划，计划才算可解见证。
+    """
+    n = len(pieces)
+    pos = [[0, 0, 0] for _ in range(n)]
+    present = set(range(n))
+    escape_steps = max(dims) + 1
+    for i, dname, steps in moves:
+        d = DIRECTIONS[dname]
+        limit = steps if steps is not None else escape_steps
+        occ = set()
+        for j in present:
+            if j == i:
+                continue
+            pj = pos[j]
+            for c in pieces[j]:
+                occ.add((c[0] + pj[0], c[1] + pj[1], c[2] + pj[2]))
+        pi = pos[i]
+        for t in range(1, limit + 1):
+            for c in pieces[i]:
+                cc = (c[0] + pi[0] + d[0] * t, c[1] + pi[1] + d[1] * t,
+                      c[2] + pi[2] + d[2] * t)
+                if cc in occ:
+                    return False
+        if steps is None:
+            present.discard(i)
+        else:
+            pos[i] = [pi[a] + d[a] * steps for a in range(3)]
+    return True
+
+
 # --------------------------------------------------------------- evaluation
 
 def _level_info(bs, min_level, max_depth, max_states):
@@ -359,9 +410,9 @@ def generate_puzzle(*, seed=0, family=FAMILY_BURR6, min_level=1, mode=None,
     - info：生成统计（尝试计划数、候选数、被拒原因、每件可打印性报告等）。
     搜索预算用完仍无解时抛 RuntimeError。
     """
-    if family != FAMILY_BURR6:
+    if family not in _SKELETONS:
         raise ValueError(f'unknown family: {family!r}')
-    skel = burr6_skeleton()
+    skel = _SKELETONS[family]()
     if mode is None:
         mode = 'keyed' if min_level <= 1 else 'proper'
     if mode == 'keyed' and min_level > 1:
@@ -386,8 +437,11 @@ def generate_puzzle(*, seed=0, family=FAMILY_BURR6, min_level=1, mode=None,
             if not all(is_connected(p) for p in owner_pieces):
                 reject_stats['disconnected'] += 1
                 continue
-            total['evaluated'] += 1
             pieces = [sorted(p) for p in owner_pieces]
+            if not _plan_conflict_free(pieces, moves, skel.dims):
+                reject_stats['plan_collision'] += 1
+                continue
+            total['evaluated'] += 1
             ok, metrics = evaluate_pieces(
                 pieces, mode=mode, min_level=min_level, max_depth=max_depth,
                 max_states=max_states, require_unique=require_unique)
@@ -437,7 +491,7 @@ def _build_result(pieces, skel, *, seed, family, mode, min_level, moves, metrics
         'generator': 'lubanlock',
         'generator_version': GENERATOR_VERSION,
         'family': family,
-        'skeleton': 'burr6',
+        'skeleton': family,
         'mode': mode,
         'min_level': min_level,
         'plan_moves': [

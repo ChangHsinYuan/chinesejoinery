@@ -22,12 +22,13 @@ QUADS = {
 }
 
 
-def _axis_cuts(u, c):
+def _axis_cuts(n, u, c):
+    """n 个单位格（坐标 0..n）上所有 k*u±c 的排序切点。"""
     pts = []
-    for i in range(7):
+    for i in range(n + 1):
         for v in (i * u - c, i * u, i * u + c):
-            if -1e-9 <= v <= 6 * u + 1e-9:
-                pts.append(min(max(v, 0.0), 6 * u))
+            if -1e-9 <= v <= n * u + 1e-9:
+                pts.append(min(max(v, 0.0), n * u))
     pts.sort()
     out = []
     for v in pts:
@@ -36,25 +37,29 @@ def _axis_cuts(u, c):
     return out
 
 
-def _covered_unit_cells(a, b, u, c):
+def _covered_unit_cells(a, b, u, c, n):
     """[a,b] 区间对应的内缩探测盒 [m-c, m+c]（m 中点）覆盖了哪些单位格。"""
     m = 0.5 * (a + b)
     lo, hi = m - c, m + c
-    if lo < -1e-9 or hi > 6 * u + 1e-9:
+    if lo < -1e-9 or hi > n * u + 1e-9:
         return None
-    cells = [k for k in range(6) if k * u < hi - 1e-9 and (k + 1) * u > lo + 1e-9]
+    cells = [k for k in range(n) if k * u < hi - 1e-9 and (k + 1) * u > lo + 1e-9]
     return tuple(cells) if cells else None
 
 
 def eroded_grid(voxels, u=10.0, c=0.15):
     """压缩网格：{p : [p-c, p+c]^3 ⊆ 零件} 的精确表示，返回 (cuts, filled)。
 
-    cuts = 三个轴上所有 k*u±c 的排序切点；filled = 被保留的压缩格子索引集。
+    cuts = 三个轴上所有 k*u±c 的排序切点（每轴范围 0..max 坐标）；filled = 被保留的压缩格子索引集。
     """
-    cuts = [_axis_cuts(u, c) for _ in range(3)]
-    cov = [[_covered_unit_cells(ax[i], ax[i + 1], u, c) for i in range(len(ax) - 1)]
-           for ax in cuts]
     vox = {tuple(int(v) for v in cell) for cell in voxels}
+    if not vox:
+        raise ValueError('eroded_grid: empty voxels')
+    n = [max(v[a] for v in vox) + 1 for a in range(3)]
+    cuts = [_axis_cuts(n[a], u, c) for a in range(3)]
+    cov = [[_covered_unit_cells(ax[i], ax[i + 1], u, c, n[a])
+            for i in range(len(ax) - 1)]
+           for a, ax in enumerate(cuts)]
     filled = set()
     for ix, sx in enumerate(cov[0]):
         if sx is None:

@@ -25,6 +25,7 @@ from .exporter import (
 from .fastsolver import BitSolver, OutOfRangeError
 from .generator import (
     FAMILY_BURR6,
+    FAMILY_BURR9,
     GENERATOR_VERSION,
     evaluate_pieces,
     generate_puzzle,
@@ -84,6 +85,7 @@ __all__ = [
     'DEFAULT_TEMPLATE',
     'DIRECTIONS',
     'FAMILY_BURR6',
+    'FAMILY_BURR9',
     'FULL_BAR_6',
     'GENERATOR_VERSION',
     'ISOMETRIES48',

@@ -39,11 +39,20 @@ D:\miniconda\python.exe -m lubanlock gen --seed 1 --out out/seed1.json
 
 `out\` 不存在会自动创建。seed 0–9 实测全部成功（0.4–3.5 秒/个，10 把互不相同）。同 seed 结果完全确定（逐字节相同）。约束搜不到时打印原因并返回退出码 1。
 
+九杆锁（10×10×10 盒、9 根 2×2×10 杆、3+4+2 错位骨架）加 `--family burr9`：
+
+```powershell
+D:\miniconda\python.exe -m lubanlock gen --family burr9 --seed 0 --out out/burr9_seed0.json --no-unique
+```
+
+`--no-unique` 约 0.5 秒；不加则每个候选要多花约 3 秒做唯一装配检查，seed 0 默认参数约 90 秒。产物是 9 件 99.7×19.7×19.7 mm 的零件，`solve` / `verify` / `export` 用法与六杆完全一样。`--no-unique` 下 seed 0–9 全部成功（0.4–2.9 秒/个），10 个 seed 出 9 把不同的锁（seed 4/5 相同）。
+
 常用选项：
 
 | 选项 | 意思 |
 |---|---|
 | `--seed N` | 换随机种子 = 换一把锁（默认 0） |
+| `--family burr6/burr9` | 零件族：六杆 6×6×6（默认）或九杆 10×10×10 |
 | `--out 路径` | puzzle.json 写到哪里（默认 `<id>.json`） |
 | `--mode keyed/proper/any` | 有 key / 无 key / 都行（默认 keyed） |
 | `--level N` | 要求最小 level（六杆实心骨架只有 level 1，填 2 会生成失败返回 1） |
@@ -100,21 +109,24 @@ D:\miniconda\envs\rc-py312\python.exe -m lubanlock export examples/generated_see
 D:\miniconda\python.exe -m unittest discover -s tests -v
 ```
 
-约 40 秒，最后一行 `Ran 66 tests ... OK (skipped=1)`——跳过的是 `test_gif_small`（base 没 numpy）。连 GIF 用例一起测：
+约 40 秒，最后一行 `Ran 75 tests ... OK (skipped=1)`——跳过的是 `test_gif_small`（base 没 numpy）。连 GIF 用例一起测：
 
 ```powershell
 D:\miniconda\envs\rc-py312\python.exe -m unittest discover -s tests -v
 ```
 
-也是 66 个，这次跳过的是反向用例 `test_gif_requires_deps`。
+也是 75 个，这次跳过的是反向用例 `test_gif_requires_deps`。
 
 ## 6. 预览图脚本
 
-上次生成的 5 张预览 PNG（`examples/generated_seed0/preview/`）来自 `.tools\render_seed0_preview.py`（写死了 seed0）：
+示例目录里的 5 张预览 PNG 由 `scripts\render_preview.py` 从 `puzzle.json`（+ `assembly.gif`）渲染，需要 rc-py312 的 numpy + Pillow：
 
 ```powershell
-D:\miniconda\envs\rc-py312\python.exe .tools\render_seed0_preview.py
+D:\miniconda\envs\rc-py312\python.exe scripts\render_preview.py examples\generated_burr9_seed0
+D:\miniconda\envs\rc-py312\python.exe scripts\render_preview.py examples\generated_seed0
 ```
+
+输出到 `<示例目录>\preview\`：`01_assembled_colored.png`（装配态彩色）、`02_assembled_view2.png`（另一视角）、`03_parts_overview.png`（零件一览）、`04_assembly_steps.png`（拼装步骤）、`05_gif_frames.png`（GIF 抽帧，没有 `assembly.gif` 时跳过）。不写参数默认 `examples/generated_seed0`。
 
 ## 7. 示例产物一览
 
@@ -126,6 +138,16 @@ D:\miniconda\envs\rc-py312\python.exe .tools\render_seed0_preview.py
 | `report.json` + `step1_1.stl` … `step6_1024-3.stl` | 6 个打印件 STL 与打印报告 |
 | `gen-burr6-seed0.3mf` | Bambu Studio 工程（`--template none` 的纯几何版） |
 | `assembly.gif` | 61 帧拼装动画 |
+| `preview/01…05_*.png` | 5 张预览图 |
+
+`examples/generated_burr9_seed0/`（九杆 seed 0，默认参数 = 唯一装配 + 可打印）：
+
+| 文件 | 内容 |
+|---|---|
+| `puzzle.json` | 九杆谜题本体（`gen-burr9-seed0`，9 件 288 格，level 1，逃逸拆解 51840 序列 / 324 零件顺序） |
+| `report.json` + `step1_p00be204f.stl` … `step9_pf1d60887.stl` | 9 个打印件 STL 与打印报告 |
+| `gen-burr9-seed0.3mf` | Bambu Studio 工程（`--template none` 的纯几何版） |
+| `assembly.gif` | 91 帧拼装动画 |
 | `preview/01…05_*.png` | 5 张预览图 |
 
 `examples/six_piece_lock.json` 是参考六根锁（chinesejoinery 编号 `{1, 256, 824, 928, 975, 1024}`）的 puzzle.json，作为基准。

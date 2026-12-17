@@ -12,7 +12,7 @@ import time
 
 from .exporter import DEFAULT_TEMPLATE, export_3mf, export_gif, export_stl, _safe_name
 from .fastsolver import BitSolver
-from .generator import FAMILY_BURR6, generate_puzzle
+from .generator import FAMILY_BURR6, FAMILY_BURR9, generate_puzzle
 from .pieces import is_connected
 from .printability import piece_report, printability_ok
 from .puzzle import assembled_cells, load_puzzle, validate_puzzle, write_puzzle
@@ -44,7 +44,7 @@ def cmd_gen(args):
     t0 = time.time()
     try:
         puzzle, info = generate_puzzle(
-            seed=args.seed, family=FAMILY_BURR6, min_level=args.level,
+            seed=args.seed, family=args.family, min_level=args.level,
             mode=args.mode, require_unique=not args.no_unique,
             printable=not args.no_printable, unit=args.unit,
             clearance=args.clearance, pre_moves=args.pre_moves,
@@ -246,8 +246,10 @@ def build_parser():
         prog='python -m lubanlock', description='鲁班锁生成器 CLI（gen / solve / verify / export）')
     sub = p.add_subparsers(dest='command', required=True)
 
-    g = sub.add_parser('gen', help='按约束生成一个六根锁 puzzle.json')
+    g = sub.add_parser('gen', help='按约束生成一个鲁班锁 puzzle.json')
     g.add_argument('--seed', type=int, default=0)
+    g.add_argument('--family', choices=[FAMILY_BURR6, FAMILY_BURR9], default=FAMILY_BURR6,
+                   help='零件族：burr6 经典六杆（6×6×6）或 burr9 九杆（10×10×10）')
     g.add_argument('--out', default=None, help='输出 puzzle.json 路径（默认 <id>.json）')
     g.add_argument('--level', type=int, default=1, help='最小 level（burr6 经典骨架实测为 1）')
     g.add_argument('--mode', choices=['keyed', 'proper', 'any'], default=None)
