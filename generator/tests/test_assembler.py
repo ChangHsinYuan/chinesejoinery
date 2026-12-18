@@ -1,5 +1,6 @@
 import json
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -7,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'generator'))
 
 from lubanlock import (
+    EnumerationTimeout,
     count_assemblies,
     distinct_orientations,
     placements_for_piece,
@@ -85,6 +87,13 @@ class TestAssemblies(unittest.TestCase):
             solve_assemblies([[(0, 0, 0), (1, 1, 0)]], [(0, 0, 0), (1, 0, 0)]),
             [],
         )
+
+    def test_deadline_raises_instead_of_partial_result(self):
+        # 部分枚举结果判不了「唯一」，所以到点必须抛，不能返回短列表
+        pieces, region = self._ref_lock()
+        with self.assertRaises(EnumerationTimeout):
+            solve_assemblies(pieces, region, limit=2, deadline=time.time() - 1)
+        self.assertEqual(len(solve_assemblies(pieces, region, canonical=False)), 24)
 
 
 if __name__ == '__main__':

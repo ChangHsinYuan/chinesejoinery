@@ -1,7 +1,7 @@
 """命令行入口：python -m lubanlock {gen,solve,verify,export} ...
 
 四个动词：
-- gen     按 seed 生成一个六根锁 puzzle.json；
+- gen     按 seed 生成一个鲁班锁 puzzle.json（--family 选库内零件族，--rods N 生成任意杆数）；
 - solve   读取 puzzle.json，打印装配态自由度 / level / 最优步 / 逃逸拆解统计；
 - verify  校验 puzzle.json（格式、连通、求解器重算对账、可打印性，可选 BurrTools 对拍）；
 - export  puzzle.json → STL + report.json / Bambu Studio 3mf / 拼装动画 GIF。
@@ -20,6 +20,7 @@ from .exporter import (
 )
 from .fastsolver import BitSolver
 from .generator import FAMILY_BURR6, FAMILY_BURR9, FAMILY_BURR10, FAMILY_BURR11, generate_puzzle
+from .nrod import ROUTES, generate_nrod
 from .pieces import is_connected
 from .printability import piece_report, printability_ok
 from .puzzle import assembled_cells, load_puzzle, validate_puzzle, write_puzzle
@@ -57,23 +58,60 @@ def _llm_config_from_args(args):
     return cfg or None
 
 
+def _nrod_unsupported(args):
+    """通用 N 杆路线只实现了 keyed / level=1 / 局部搜索补全，其余开关不适用。"""
+    checks = (
+        (args.level != 1, '--level'),
+        (args.mode is not None, '--mode'),
+        (args.pre_moves not in (None, 0), '--pre-moves'),
+        (args.allow_empty, '--allow-empty'),
+        (args.multi, '--multi'),
+        (args.completion != 'random', '--completion'),
+        (args.planner != 'random', '--planner'),
+        (args.max_attempts != 2000, '--max-attempts'),
+        (args.max_depth != 8, '--max-depth'),
+        (args.max_states != 200_000, '--max-states'),
+        (args.search_nodes != 5000, '--search-nodes'),
+    )
+    return [name for hit, name in checks if hit]
+
+
 def cmd_gen(args):
     t0 = time.time()
-    llm_config = _llm_config_from_args(args) if args.planner == 'llm' else None
-    try:
-        puzzle, info = generate_puzzle(
-            seed=args.seed, family=args.family, min_level=args.level,
-            mode=args.mode, require_unique=not args.no_unique,
-            printable=not args.no_printable, unit=args.unit,
-            clearance=args.clearance, pre_moves=args.pre_moves,
-            max_attempts=args.max_attempts, max_depth=args.max_depth,
-            max_states=args.max_states, allow_empty=args.allow_empty,
-            multi=args.multi, max_group=args.max_group,
-            completion=args.completion, search_nodes=args.search_nodes,
-            planner=args.planner, llm_config=llm_config, name=args.name)
-    except (RuntimeError, ValueError) as exc:
-        print(f'生成失败：{exc}')
-        return 1
+    if args.rods is not None:
+        bad = _nrod_unsupported(args)
+        if bad:
+            print(f'--rods 路线不支持这些开关：{" ".join(bad)}'
+                  '（通用 N 杆只做 keyed + level=1，预算用 --time-limit 控制）')
+            return 2
+        try:
+            puzzle, info = generate_nrod(
+                args.rods, seed=args.seed, route=args.route,
+                time_limit=args.time_limit,
+                require_unique=not args.no_unique,
+                printable=not args.no_printable, unit=args.unit,
+                clearance=args.clearance, max_bridge_cm2=args.max_bridge_cm2,
+                name=args.name, verbose=args.verbose)
+        except (RuntimeError, ValueError) as exc:
+            print(f'生成失败：{exc}')
+            return 1
+    else:
+        llm_config = _llm_config_from_args(args) if args.planner == 'llm' else None
+        try:
+            puzzle, info = generate_puzzle(
+                seed=args.seed, family=args.family or FAMILY_BURR6,
+                min_level=args.level,
+                mode=args.mode, require_unique=not args.no_unique,
+                printable=not args.no_printable, unit=args.unit,
+                clearance=args.clearance, pre_moves=args.pre_moves,
+                max_attempts=args.max_attempts, max_depth=args.max_depth,
+                max_states=args.max_states, allow_empty=args.allow_empty,
+                multi=args.multi, max_group=args.max_group,
+                completion=args.completion, search_nodes=args.search_nodes,
+                planner=args.planner, llm_config=llm_config, name=args.name)
+        except (RuntimeError, ValueError) as exc:
+            print(f'生成失败：{exc}')
+            return 1
     dt = time.time() - t0
     out = args.out or f'{puzzle["id"]}.json'
     parent = os.path.dirname(os.path.abspath(out))
@@ -86,9 +124,10 @@ def cmd_gen(args):
     planner_note = ''
     if prov.get('planner') == 'llm':
         planner_note = f'，planner=llm({prov.get("llm_model")})'
+    route_note = f'，route={prov["route"]}' if prov.get('route') else ''
     print(f'生成完成：{puzzle["id"]}  （{dt:.2f} s，seed={args.seed}，'
-          f'mode={prov["mode"]}，min_level={args.level}，'
-          f'completion={prov.get("completion", "random")}{planner_note}）')
+          f'mode={prov["mode"]}，min_level={prov.get("min_level", args.level)}，'
+          f'completion={prov.get("completion", "random")}{planner_note}{route_note}）')
     print(f'  输出：{out}  （schema v{puzzle["schema_version"]}，'
           f'validate {"通过" if not errors else "失败: " + "; ".join(errors)}）')
     print(f'  零件（按拼装顺序，共 {len(ids)} 件）：')
@@ -117,6 +156,10 @@ def cmd_gen(args):
     print(f'  生成统计：plans={tot["plans"]} feasible={tot["feasible_plans"]} '
           f'completions={tot["completions"]} evaluated={tot["evaluated"]} '
           f'rejected={prov["generation"]["rejected"]}')
+    bridges = [r['bridge_cm2'] for r in (prov.get('printability') or {}).values()]
+    if bridges and max(bridges) > 0:
+        print(f'  提示：最大桥接 {max(bridges):.2f} cm²，verify 请加 '
+              f'--max-bridge-cm2 {max(bridges):.2f}')
     return 0
 
 
@@ -280,15 +323,27 @@ def build_parser():
 
     g = sub.add_parser('gen', help='按约束生成一个鲁班锁 puzzle.json')
     g.add_argument('--seed', type=int, default=0)
-    g.add_argument('--family',
-                   choices=[FAMILY_BURR6, FAMILY_BURR9, FAMILY_BURR10, FAMILY_BURR11],
-                   default=FAMILY_BURR6,
-                   help='零件族：burr6 经典六杆（6×6×6）；burr9 九杆、burr10 十杆、burr11 十一杆（10×10×10）')
+    pick = g.add_mutually_exclusive_group()
+    pick.add_argument('--family',
+                      choices=[FAMILY_BURR6, FAMILY_BURR9, FAMILY_BURR10, FAMILY_BURR11],
+                      default=None,
+                      help='零件族：burr6 经典六杆（6×6×6）；burr9 九杆、burr10 十杆、burr11 十一杆（10×10×10）')
+    pick.add_argument('--rods', type=int, default=None,
+                      help='任意杆数：库内杆数（6/9/10/11）直接调用对应族，其余走通用 N 杆路线')
+    g.add_argument('--route', choices=list(ROUTES), default='auto',
+                   help='通用 N 杆路线：structured 定向对称骨架；free 随机骨架；'
+                        'auto 先定向后随机（库内杆数忽略）')
+    g.add_argument('--time-limit', type=float, default=60.0,
+                   help='--rods 路线的时间预算（秒），预算内未命中则报错退出')
+    g.add_argument('--verbose', action='store_true',
+                   help='打印 --rods 路线的骨架 / 布局搜索过程')
     g.add_argument('--out', default=None, help='输出 puzzle.json 路径（默认 <id>.json）')
     g.add_argument('--level', type=int, default=1, help='最小 level（burr6 经典骨架实测为 1）')
     g.add_argument('--mode', choices=['keyed', 'proper', 'any'], default=None)
     g.add_argument('--no-unique', action='store_true', help='不要求唯一装配')
     g.add_argument('--no-printable', action='store_true', help='不做可打印性过滤')
+    g.add_argument('--max-bridge-cm2', type=float, default=None,
+                   help='单件桥接面积上限（cm²）；不传则六/九/十/十一杆用 0，通用 N 杆只记录实测值')
     g.add_argument('--pre-moves', type=int, default=None)
     g.add_argument('--max-attempts', type=int, default=2000)
     g.add_argument('--max-depth', type=int, default=8)

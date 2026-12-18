@@ -29,7 +29,7 @@ FAMILY_BURR6 = 'burr6'
 FAMILY_BURR9 = 'burr9'
 FAMILY_BURR10 = 'burr10'
 FAMILY_BURR11 = 'burr11'
-GENERATOR_VERSION = '0.4'
+GENERATOR_VERSION = '0.5'
 
 # 经典六杆骨架（与 chinesejoinery 六根锁排布一致）：
 # slot = (axis, lo_a, lo_b)；a、b 是除 axis 外按升序的另外两轴，截面 = [lo, lo+1]^2
@@ -478,8 +478,12 @@ def _level_info(bs, min_level, max_depth, max_states):
 
 
 def evaluate_pieces(pieces, *, mode='keyed', min_level=1, max_depth=8,
-                    max_states=200_000, require_unique=True):
-    """对一组候选零件做求解器侧过滤。返回 (ok, metrics)；metrics 含各级统计。"""
+                    max_states=200_000, require_unique=True, deadline=None):
+    """对一组候选零件做求解器侧过滤。返回 (ok, metrics)；metrics 含各级统计。
+
+    deadline 只作用于唯一装配的精确覆盖穷尽：到点抛 assembler.EnumerationTimeout，
+    由调用方决定怎么处置（部分枚举结果不足以判「唯一」）。
+    """
     metrics = {'reject': None}
     if not all(is_connected(p) for p in pieces):
         metrics['reject'] = 'disconnected'
@@ -538,7 +542,7 @@ def evaluate_pieces(pieces, *, mode='keyed', min_level=1, max_depth=8,
     if require_unique:
         region = sorted({c for p in pieces for c in p})
         unique = len(solve_assemblies([sorted(p) for p in pieces], region,
-                                      canonical=True, limit=2))
+                                      canonical=True, limit=2, deadline=deadline))
         metrics['n_assemblies'] = unique
         if unique != 1:
             metrics['reject'] = 'not_unique'

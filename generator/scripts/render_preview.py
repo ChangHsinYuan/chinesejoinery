@@ -182,8 +182,11 @@ for i, pid in enumerate(ids):
            f'床面 {rep["bed_contact_cm2"]:.2f} cm² · 桥接 {rep["bridge_cm2"]:.2f} cm² · 三角 {rep["tris"]}',
            font=font(16), fill=SUB)
     d.rectangle([x0 + cw - 58, y0 + 356, x0 + cw - 30, y0 + 384], fill=colors[i], outline=INK)
+bridge_thr = ((puzzle.get('provenance') or {}).get('print') or {}).get('max_bridge_cm2') or 0.0
+thr_note = ('阈值 0，无支撑可打印' if bridge_thr <= 0
+            else f'阈值 {bridge_thr:g}，悬空面需支撑或放宽桥接')
 d.text((36, head + ch * rows + 12),
-       'bridge = 悬空面积（阈值 0）；全部闭合网格、朝向一致、可直接切片打印', font=font(17), fill=SUB)
+       f'bridge = 悬空面积（{thr_note}）；全部闭合网格、朝向一致', font=font(17), fill=SUB)
 canvas.save(os.path.join(OUT, '03_parts_overview.png'))
 
 # ---------- 4. assembly steps (from GIF plan) ----------

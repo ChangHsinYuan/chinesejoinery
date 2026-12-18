@@ -8,6 +8,7 @@
 - 去重：模目标区域的全等变换群（含镜像）与同形零件互换；镜像变换后若零件形状
   集合对不上（手性零件没有镜像伙伴），该镜像不算同一方案（BurrTools 同样口径）。
 """
+import time
 from collections import Counter
 
 from .pieces import (
@@ -118,12 +119,18 @@ def _transform_placement(cells, mat, off):
     ))
 
 
-def solve_assemblies(piece_shapes, region_cells, *, canonical=True, limit=None):
+class EnumerationTimeout(Exception):
+    """solve_assemblies 传了 deadline 却没跑完：部分结果不能用来判「装配唯一」。"""
+
+
+def solve_assemblies(piece_shapes, region_cells, *, canonical=True, limit=None,
+                     deadline=None):
     """枚举把 piece_shapes 恰好摆满 region_cells 的装配方案。
 
     返回 [assembly]，assembly = tuple(每个输入零件的排序格子元组)；
     canonical=True 时模区域全等变换（含镜像，条件同 BurrTools）与同形零件互换去重；
-    limit 非 None 时拿到这么多（去重后）方案即提前停止。
+    limit 非 None 时拿到这么多（去重后）方案即提前停止；
+    deadline（time.time() 秒）到点抛 EnumerationTimeout——「还没枚举完」不能用来判唯一性。
     """
     region = _prepare_region(region_cells)
     n_pieces = len(piece_shapes)
@@ -138,53 +145,32 @@ def solve_assemblies(piece_shapes, region_cells, *, canonical=True, limit=None):
 
     n_bits = len(region)
     full_mask = (1 << n_bits) - 1
-    cell_cands = [[] for _ in range(n_bits)]
-    for pi, pl in enumerate(placed):
-        for li, (mask, _) in enumerate(pl):
+    masks = [[m for m, _ in pl] for pl in placed]
+    cells_of = []
+    by_cell = []
+    for pi in range(n_pieces):
+        co = []
+        bc = [0] * n_bits
+        for li, mask in enumerate(masks[pi]):
+            cs = []
             m = mask
             while m:
                 low = m & -m
-                cell_cands[low.bit_length() - 1].append((pi, li))
+                b = low.bit_length() - 1
+                cs.append(b)
+                bc[b] |= 1 << li
                 m ^= low
-
-    raw = []
+            co.append(cs)
+        cells_of.append(co)
+        by_cell.append(bc)
+    # by_cell[pi][b] 的第 li 位 = 件 pi 的第 li 个摆法盖住格 b；bad[pi] 累计被已盖格
+    # 挡掉的摆法，于是「某空格还剩几个候选」退化成一次按位与 + bit_count
+    static = sorted(range(n_bits),
+                    key=lambda b: (sum(bc[b].bit_count() for bc in by_cell), b))
+    alive = [(1 << len(masks[pi])) - 1 for pi in range(n_pieces)]
+    bad = [0] * n_pieces
     chosen = [None] * n_pieces
-
-    def dfs(covered, used):
-        if covered == full_mask:
-            raw.append(tuple(placed[pi][chosen[pi]][1] for pi in range(n_pieces)))
-            return
-        best_cands = None
-        rem = full_mask ^ covered
-        m = rem
-        while m:
-            low = m & -m
-            b = low.bit_length() - 1
-            m ^= low
-            avail = []
-            for pi, li in cell_cands[b]:
-                if used >> pi & 1:
-                    continue
-                if placed[pi][li][0] & covered:
-                    continue
-                avail.append((pi, li))
-            if not avail:
-                return
-            if best_cands is None or len(avail) < len(best_cands):
-                best_cands = avail
-                if len(avail) == 1:
-                    break
-        for pi, li in best_cands:
-            chosen[pi] = li
-            dfs(covered | placed[pi][li][0], used | (1 << pi))
-            chosen[pi] = None
-
-    dfs(0, 0)
-
-    if not canonical:
-        if limit is not None:
-            raw = raw[:limit]
-        return raw
+    found = []
 
     canon_cache = {}
 
@@ -214,10 +200,11 @@ def solve_assemblies(piece_shapes, region_cells, *, canonical=True, limit=None):
 
     reps = {}
     seen_bases = set()
-    for assembly in raw:
+
+    def record(assembly):
         base = tuple(sorted(assembly))
         if base in seen_bases:
-            continue
+            return
         seen_bases.add(base)
         best = base
         for si in range(len(syms)):
@@ -230,10 +217,72 @@ def solve_assemblies(piece_shapes, region_cells, *, canonical=True, limit=None):
             if transformed < best:
                 best = transformed
         reps.setdefault(best, base)
-        if limit is not None and len(reps) >= limit:
-            break
-    out = sorted(reps.values())
-    return out
+
+    def on_full():
+        assembly = tuple(placed[pi][chosen[pi]][1] for pi in range(n_pieces))
+        if canonical:
+            record(assembly)
+        else:
+            found.append(assembly)
+
+    def stop():
+        return limit is not None and len(reps if canonical else found) >= limit
+
+    nodes = 0
+
+    def dfs(covered):
+        nonlocal nodes
+        nodes += 1
+        if deadline is not None and not (nodes & 255) and time.time() >= deadline:
+            raise EnumerationTimeout('solve_assemblies: no result within deadline')
+        if covered == full_mask:
+            on_full()
+            return
+        rem = full_mask ^ covered
+        best_per = None
+        best_avail = 0
+        for b in static:
+            if not (rem >> b) & 1:
+                continue
+            per = []
+            avail = 0
+            for pi in range(n_pieces):
+                cand = by_cell[pi][b] & ~bad[pi] & alive[pi]
+                if cand:
+                    per.append((pi, cand))
+                    avail += cand.bit_count()
+            if avail == 0:
+                return
+            if best_per is None or avail < best_avail:
+                best_per, best_avail = per, avail
+                if avail == 1:
+                    break
+        for pi, cand in best_per:
+            r = cand
+            while r:
+                low = r & -r
+                li = low.bit_length() - 1
+                r ^= low
+                saved = bad[:]
+                for pj in range(n_pieces):
+                    if pj == pi:
+                        bad[pj] = alive[pj]
+                        continue
+                    d = 0
+                    for c in cells_of[pi][li]:
+                        d |= by_cell[pj][c]
+                    bad[pj] |= d
+                chosen[pi] = li
+                dfs(covered | masks[pi][li])
+                chosen[pi] = None
+                bad[:] = saved
+                if stop():
+                    return
+
+    dfs(0)
+    if not canonical:
+        return found
+    return sorted(reps.values())
 
 
 def count_assemblies(piece_shapes, region_cells, *, canonical=True):

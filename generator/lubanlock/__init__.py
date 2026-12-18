@@ -1,6 +1,7 @@
 """Luban lock (voxel interlocking puzzle) toolkit."""
 from .assembler import (
     ISOMETRIES48,
+    EnumerationTimeout,
     count_assemblies,
     distinct_orientations,
     placements_for_piece,
@@ -42,6 +43,7 @@ from .llm_planner import (
     plan_with_llm,
     verify_plan,
 )
+from .nrod import KNOWN_RODS, ROUTES, generate_nrod
 from .pieces import (
     BAR_SYMMETRIES,
     FULL_BAR_6,
@@ -104,11 +106,14 @@ __all__ = [
     'GENERATOR_VERSION',
     'LLMConfig',
     'ISOMETRIES48',
+    'KNOWN_RODS',
     'ROTATIONS24',
+    'ROUTES',
     'VON_KANEL_BITS',
     'VON_KANEL_MAX',
     'BurrToolsResult',
     'BitSolver',
+    'EnumerationTimeout',
     'EscapeOrders',
     'LevelResult',
     'OutOfRangeError',
@@ -132,6 +137,7 @@ __all__ = [
     'export_gif',
     'export_stl',
     'find_burrtxt',
+    'generate_nrod',
     'generate_puzzle',
     'grid_to_tris',
     'is_connected',

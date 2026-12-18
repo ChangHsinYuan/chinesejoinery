@@ -52,9 +52,9 @@
 | 时间 | 模型 1h 40m 2s，总预估 1h 45m 29s |
 | 互锁性 | 全装好后**只有钥匙能沿长度方向（±X）抽动**，其余 5 根纹丝不动 |
 
-### 生成器作品（8 把，点击看拼装 GIF）
+### 生成器作品（9 把，点击看拼装 GIF）
 
-<sub>下面 8 把锁全部由仓库内 <code>generator/</code> 从零生成（不搬运任何外部模型），每张动图就是拼装动画，点击可打开原 GIF；对应目录里还有 <code>puzzle.json</code>、分件 STL、3mf 与打印报告。算法、实测数据与复现命令见 <a href="generator/README.md">generator/README.md</a>。</sub>
+<sub>下面 9 把锁全部由仓库内 <code>generator/</code> 从零生成（不搬运任何外部模型），每张动图就是拼装动画，点击可打开原 GIF；对应目录里还有 <code>puzzle.json</code>、分件 STL、3mf 与打印报告。算法、实测数据与复现命令见 <a href="generator/README.md">generator/README.md</a>。</sub>
 
 <table>
   <tr>
@@ -94,7 +94,13 @@
       <a href="generator/examples/generated_burr6_empty_seed0/assembly.gif"><img src="generator/examples/generated_burr6_empty_seed0/assembly.gif" width="230" alt="六杆 · 空争议格拼装动画"></a><br>
       <b>六杆 · 空争议格</b><br><sub>6 件 · 97/104 格（7 格空）· 60 帧</sub>
     </td>
-    <td align="center" valign="middle">
+    <td align="center">
+      <a href="generator/examples/generated_burr12_seed0/assembly.gif"><img src="generator/examples/generated_burr12_seed0/assembly.gif" width="230" alt="十二杆拼装动画"></a><br>
+      <b>十二杆 · <code>gen --rods 12</code></b><br><sub>12 件 · 5×5×5 盒 · 12 步直抽 · 118 帧</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3" valign="middle">
       <a href="generator/README.md"><b>更多 → generator/README.md</b></a><br>
       <sub>生成算法、实测数据、复现命令<br>与每把锁的 01–05 预览图</sub>
     </td>
@@ -220,8 +226,8 @@ bambu-studio.exe --slice 0 --export-3mf luban_lock_export.3mf \
 
 除了这一把锁，`generator/` 里还有一个**参数化鲁班锁生成器**（三步开源计划的第 1 步，核心已完成）：输入约束，输出一把带完整证明的互锁体素拼装谜题。
 
-- **能生成什么**：柱形骨架族——六杆 6×6×6 / 九杆 / 十杆 / 十一杆 10×10×10，以及八杆两条路线（2+3+3 定向搜索 / 自由探索）；支持 `--completion search`、`--multi`（多件同移拆解）、`--allow-empty`（非实心锁）、`--planner llm`（OpenAI 兼容协议规划器，仅对本地 fake 服务测过）。
-- **能产出什么**：每把锁一个目录——`puzzle.json`（开放格式：零件、装配证明、自由度档案、唯一性）+ 每件 STL 与 `report.json` + 整锁 `assembled.stl` + 3mf 工程 + 拼装 GIF + 01–05 预览 PNG；`verify --oracle` 8 项检查全 PASS（含与 BurrTools 对拍），92 个测试通过。
+- **能生成什么**：`gen --rods N` 支持**任意杆数**（N≥4，现场编骨架，两条路线：对称定向搜索 / 自由探索）；另有四套内置骨架族——六杆 6×6×6 / 九杆 / 十杆 / 十一杆 10×10×10，和八杆两条路线的示例产物；示例目录里已入库首把 `--rods 12` 生成的十二杆锁（5×5×5、12 件、12 步拆解）；支持 `--completion search`、`--multi`（多件同移拆解）、`--allow-empty`（非实心锁）、`--planner llm`（OpenAI 兼容协议规划器，仅对本地 fake 服务测过）。
+- **能产出什么**：每把锁一个目录——`puzzle.json`（开放格式：零件、装配证明、自由度档案、唯一性）+ 每件 STL 与 `report.json` + 整锁 `assembled.stl` + 3mf 工程 + 拼装 GIF + 01–05 预览 PNG；`verify --oracle` 8 项检查全 PASS（含与 BurrTools 对拍），109 个测试通过。
 - **哪些是外部工作**：六杆参考几何、六步装配顺序与九杆 3+4+2 排布取自 chinesejoinery，编号体系遵循 J. von Känel；BurrTools（GPL-3.0）只作外部对拍、不参与生成；Bill Cutler 枚举与相关论文只作理论背景。
 - **哪些是自己做的**：骨架采样与拆法反推、自研求解器与精确覆盖装配器、可打印性过滤、3mf 工程生成、预览与动画渲染（numpy + Pillow），全部在 `generator/` 内。
 - **已知边界**：只生成「keyed、level 1」的锁；proper / level ≥ 2 生成不出；拆解只做轴对齐平移、不做旋转；LLM 规划器未接真实 API 实测；数据集（第 2 步）目前只有规划文档 `assembly/README.md`。

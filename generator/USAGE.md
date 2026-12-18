@@ -45,7 +45,7 @@ D:\miniconda\python.exe -m lubanlock gen --seed 1 --out out/seed1.json
 D:\miniconda\python.exe -m lubanlock gen --family burr9 --seed 0 --out out/burr9_seed0.json --no-unique
 ```
 
-`--no-unique` 约 0.5 秒；不加则每个候选要多花约 3 秒做唯一装配检查，seed 0 默认参数约 90 秒。产物是 9 件 99.7×19.7×19.7 mm 的零件，`solve` / `verify` / `export` 用法与六杆完全一样。`--no-unique` 下 seed 0–9 全部成功（0.4–2.9 秒/个），10 个 seed 出 9 把不同的锁（seed 4/5 相同）。
+`--no-unique` 约 0.5 秒；不加则每个候选要多做一轮唯一装配穷尽，seed 0 默认参数旧装配器约 90 秒、位掩码重写后 **15.4 秒**（命中的锁逐字段相同）。产物是 9 件 99.7×19.7×19.7 mm 的零件，`solve` / `verify` / `export` 用法与六杆完全一样。`--no-unique` 下 seed 0–9 全部成功（0.4–2.9 秒/个），10 个 seed 出 9 把不同的锁（seed 4/5 相同）。
 
 十杆 / 十一杆（同样 10×10×10 盒，在九杆骨架上多插 1 / 2 根 x 向平行杆）：
 
@@ -54,7 +54,7 @@ D:\miniconda\python.exe -m lubanlock gen --family burr10 --seed 0 --completion s
 D:\miniconda\python.exe -m lubanlock gen --family burr11 --seed 0 --completion search --no-unique --out out/burr11_seed0.json
 ```
 
-`--completion search` 换用「回溯 + 逐件连通剪枝」补全（旧默认 `random` 是均匀枚举/抽样）：杆数多了以后自由格变多，随机补全几乎全是 `disconnected`，search 约 1 秒就能出十杆 / 十一杆锁（seed 0、`--no-unique`：burr10 约 0.9 秒 10 件 312 格、burr11 约 0.9 秒 11 件 336 格）。不加 `--no-unique`（唯一装配）会慢很多：默认 `random` 补全下 seed 0 实测 burr10 12.3 秒、burr11 57.5 秒都成功；`search` 补全下 burr10 约 4.2 秒成功，但 burr11 seed 0 很慢（每个候选的唯一性检查 4–9 秒、诊断里 10+ 个候选全是 `not_unique`，跑 8 分钟未完成）——burr11 建议先加 `--no-unique`，或者不写 `--completion search` 用默认 `random` 路径。
+`--completion search` 换用「回溯 + 逐件连通剪枝」补全（旧默认 `random` 是均匀枚举/抽样）：杆数多了以后自由格变多，随机补全几乎全是 `disconnected`，search 约 1 秒就能出十杆 / 十一杆锁（seed 0、`--no-unique`：burr10 约 0.9 秒 10 件 312 格、burr11 约 0.9 秒 11 件 336 格）。不加 `--no-unique`（唯一装配）会慢一些：装配器位掩码重写后 seed 0 实测 burr9 `random` 15.4 秒 / `search` 4.7 秒，burr10 `random` 6.7 秒 / `search` 2.5 秒，burr11 `random` 17.5 秒 / `search` 175.7 秒（`search` + 唯一装配是 burr11 最慢的一条，旧实现在这里 8 分钟没跑完；赶时间就加 `--no-unique`）。
 
 想让拆解计划里出现「多根杆同方向一起平移」加 `--multi`（默认一步最多 3 根，可用 `--max-group N` 调）：
 
@@ -72,12 +72,62 @@ D:\miniconda\python.exe -m lubanlock gen --family burr6 --seed 0 --allow-empty -
 
 实测 burr6 seed 0（默认 `random` 补全）约 11 秒出了 6 件共 97 格（骨架 104 格，7 格空着）；burr9 加 `--completion search --allow-empty --no-unique` 约 97 秒出 9 件共 274 格（骨架 288 格，14 格空着）。
 
+### 任意杆数（`--rods N`，两条现编骨架的路线）
+
+内置家族只有 6 / 9 / 10 / 11 杆（骨架是手挑的）。其他杆数用 `--rods N` 让程序自己现编骨架，走的就是上面八杆示例那两条路线：
+
+```powershell
+D:\miniconda\python.exe -m lubanlock gen --rods 7 --seed 0 --out out/rod7.json
+D:\miniconda\python.exe -m lubanlock gen --rods 8 --seed 3 --route structured --verbose --out out/rod8.json
+D:\miniconda\python.exe -m lubanlock gen --rods 8 --seed 0 --route free --out out/rod8f.json
+```
+
+- `--route structured`（`auto` 里先试这条）：只在 **L×L×L 盒 + 绕 x 轴 90° 对称** 的错位骨架里找，`nx + 2k = N`（x 向 `nx` 根、y/z 向各 `k` 根）。候选骨架先用解析评分排序（并集小、跨轴交叉度小、干净杆多），再在争议格归属上做局部搜索。几何规整，命中率高原在 7–11 杆。
+- `--route free`：随机长方体盒（最小边 ≥5）+ 随机摆放，不做对称约束。形状更野、更慢，专门补 structured 覆盖不到的杆数分配（8 杆命中少、11 杆反而有用）。
+- `--route auto`（默认）：structured 用掉 60% 预算，没中再拿剩下的给 free。
+- `--rods` 和 `--family` 互斥（同一个参数组）。N=6/9/10/11 直接转调内置家族，这时给 `--route` 会报「built-in family」；N<4 报「rods must be >= 4」。
+- 通用路线固定 **keyed + level≥1**，并且要求**完整拆解计划**（一件件真能拆到底，不是只有一根能动）。所以内置家族专用的 `--level / --mode / --pre-moves / --allow-empty / --multi / --completion / --planner / --max-attempts / --max-depth / --max-states / --search-nodes` 对它无效，和 `--rods` 一起给会以退出码 2 停下并列出冲突项；搜索预算改用 `--time-limit`（默认 60 秒）。
+- `--verbose` 逐层打印：每个 L 有多少个干净布局、当前布局的 `split / union / contested / terms`、每个候选复评的结果和耗时（`not_disassemblable` / `deadline` / `通过`）。搜不到时退出码 1，报错信息带 `layouts / skeletons / searched / rejected` 统计，方便判断该加预算还是换 seed。
+- 桥接不再是内置家族那样的 0。生成完成时会提示 `提示：最大桥接 X.XX cm²，verify 请加 --max-bridge-cm2 X.XX`，`puzzle.json` 的 `provenance.print.max_bridge_cm2` 也记着这个值，照抄给 `verify` 即可（`--max-bridge-cm2` 手动传会覆盖默认阈值）。
+- `puzzle.json` 的 provenance 多这些字段：`route`、`dims`、`slots`、`split`、`union`、`contested`、`disassembly_moves`。STL / 3mf / GIF 照旧：`export --all`。
+
+实测（`D:\miniconda\python.exe`，base 环境，单线程）：
+
+| 杆数 | 命令要点 | 结果 | 用时 |
+|---|---|---|---|
+| 4 | `--rods 4 --seed 0` | 命中，5×5×5 / split 2+1+1，拆 4 步 | 3.1 s |
+| 5 | `--rods 5 --seed 1` | 命中，6×6×6 / 1+2+2，拆 5 步，桥接 0 | 1.1 s |
+| 7 | `--rods 7 --seed 0` | 命中，6×6×6 / 3+2+2，拆 8 步 | 2.2 s |
+| 8 | `--rods 8 --seed 0` | 命中，5×5×5 / 2+3+3，8 件 9–14 格，拆 9 步 | 1.3 s |
+| 12 | `--rods 12 --seed 0`（默认要唯一装配） | **失败**，60 秒只够复评 2 个候选（各 8.3 / 48 秒） | 60.1 s |
+| 12 | `--rods 12 --seed 0 --no-unique --time-limit 240` | 命中，5×5×5 / 4+4+4，12 件 4–14 格，拆 12 步，桥接 2.91 | 16.8 s |
+| 12 | `--rods 12 --seed 1 --no-unique` / `--seed 2 --no-unique` | 都命中 | 3.1 s / 10.0 s |
+| 12 | `--rods 12 --route free --seed 0 --no-unique` | 命中，6×7×7 / 4+4+4，12 件 10–23 格 | 1.0 s |
+| 13 / 14 | `--rods 13 --time-limit 60` | 失败（60.1 / 62.2 秒退出），候选几乎全被判 `not_disassemblable`：第一抽合法但拆不完 | 预算内 |
+
+一句话经验：**4–11 杆直接用默认预算就行；12 杆起加 `--no-unique` 并把 `--time-limit` 放大**（12 杆关唯一性后 3.1–16.8 秒命中）。杆数多、盒子小时会出现极碎零件（12 杆 seed 1 有一件只有 1 格）。完整数据与原因见 [DESIGN.md](DESIGN.md) 第三节。
+
+表里 12 杆 seed 0 那一把已经导出完整产物在 `examples\generated_burr12_seed0\`（12 件 STL + 整锁 `assembled.stl` + 3mf + `assembly.gif` + 5 张预览），复现命令：
+
+```powershell
+D:\miniconda\python.exe -m lubanlock gen --rods 12 --seed 0 --no-unique --time-limit 240 --out examples\generated_burr12_seed0\puzzle.json
+D:\miniconda\envs\rc-py312\python.exe -m lubanlock export examples\generated_burr12_seed0\puzzle.json --outdir examples\generated_burr12_seed0 --all
+D:\miniconda\python.exe -m lubanlock verify examples\generated_burr12_seed0\puzzle.json --max-bridge-cm2 2.91
+```
+
+同一 seed 命中即逐字节可复现（预算只按搜索步数算，墙上时间仅用于候选之间止损），`provenance.generation.time_s` 除外。
+
 常用选项：
 
 | 选项 | 意思 |
 |---|---|
 | `--seed N` | 换随机种子 = 换一把锁（默认 0） |
-| `--family burr6/burr9/burr10/burr11` | 零件族：六杆 6×6×6（默认）；九/十/十一杆 10×10×10 |
+| `--family burr6/burr9/burr10/burr11` | 零件族：六杆 6×6×6（不给 `--rods` 时的默认）；九/十/十一杆 10×10×10 |
+| `--rods N` | 任意杆数（N≥4），现编骨架；与 `--family` 互斥，见上 |
+| `--route structured/free/auto` | 现编骨架的路线（默认 `auto` = 先 structured 后 free） |
+| `--time-limit 秒` | `--rods` 的搜索预算（默认 60） |
+| `--verbose` | `--rods` 逐层打印布局数 / 候选复评结果与耗时 |
+| `--max-bridge-cm2 X` | 桥接阈值；`--rods` 不传时自动取该锁实际最大桥接 |
 | `--out 路径` | puzzle.json 写到哪里（默认 `<id>.json`；`--multi` / `--allow-empty` 时 `id` 带 `-multi` / `-empty` 后缀，如 `gen-burr6-seed0-multi`） |
 | `--mode keyed/proper/any` | 有 key / 无 key / 都行（默认 keyed） |
 | `--level N` | 要求最小 level（实心骨架目前只出 level 1，填 2 会生成失败返回 1） |
@@ -155,13 +205,13 @@ D:\miniconda\envs\rc-py312\python.exe -m lubanlock export examples/generated_see
 D:\miniconda\python.exe -m unittest discover -s tests -v
 ```
 
-约 35–40 秒，最后一行 `Ran 91 tests ... OK (skipped=1)`——跳过的是 `test_gif_small`（base 没 numpy）。连 GIF 用例一起测：
+约 60 秒，最后一行 `Ran 109 tests ... OK (skipped=1)`——跳过的是 `test_gif_small`（base 没 numpy）。连 GIF 用例一起测：
 
 ```powershell
 D:\miniconda\envs\rc-py312\python.exe -m unittest discover -s tests -v
 ```
 
-也是 91 个，这次跳过的是反向用例 `test_gif_requires_deps`。其中 `tests/test_extended.py` 的 16 个测试覆盖：多件平移规则、`--allow-empty`、`completion='search'`、burr9/burr10/burr11 生成、以及用本地假 HTTP 服务器离线跑通的 LLM 规划链路（请求、feedback 重试、CLI、HTTP 报错）。
+也是 109 个（68.7 秒），这次跳过的是反向用例 `test_gif_requires_deps`。其中 `tests/test_extended.py` 的 16 个测试覆盖：多件平移规则、`--allow-empty`、`completion='search'`、burr9/burr10/burr11 生成、以及用本地假 HTTP 服务器离线跑通的 LLM 规划链路（请求、feedback 重试、CLI、HTTP 报错）；`tests/test_nrod.py` 的 16 个覆盖通用 N 杆：内置杆数分发等价、两条路线的骨架几何（杆数/连通/并集）、`--rods` 实际产锁并通过 `validate_puzzle`、CLI 参数互斥与不支持的旗标。
 
 ## 6. 预览图脚本
 
