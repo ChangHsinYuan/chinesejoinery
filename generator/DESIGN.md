@@ -53,6 +53,7 @@
 - BurrTools 是**通用**求解器（任意体素形状、任意件数/盒子，装配 + 拆解；本地 `.tools\burrtools\examples\` 自带 `PelikanBurr.xmpuzzle`（98 步才抽出第一根）、`SolidSixPieceBurrs.xmpuzzle`（全部实心六杆零件库、每件可用 0–6 次让程序自己搜装配）、`Hexsticks.xmpuzzle` 等）。所以「解不了更多」不成立——限制来自生成器只建了四套骨架；BurrTools 本身也不会凭空发明新骨架，它是「给定零件库 + 目标外形」求装配/拆解。
 - 我们只把它当**外部 oracle**：通过独立进程调 `burrTxt -d`（拆解），不链接进核心代码（BurrTools 是 GPL-3.0；`.tools/` 已 gitignore，二进制不入库）。
 - **计数口径差异**：`burrTxt -d -q` 把同形零件按标签区分（seed 0 三件同形 1024 → 3 assemblies = 3 个标签轨道 × 24 对称）；我们 `solve_assemblies(canonical=True)` 模区域对称 + 同形件互换 = 1。`verify --oracle` 因此只比 `level` 与「可装配（assemblies ≥ 1）」，不比 assembly 计数。
+- **拆解模型不等价（读源码结论，v0.8.0）**：它的 `movementAnalysator_c::find()` 除单件移动外还生成「整组一起抽」「同步合并移动」「旋转步」三类后继，终止条件也只要求「任何零件被移出」；我们每步只动一件、且要求第一件单独脱出。所以它的 level ≤ 我们的，`solution.level` 是单件口径下的**上界**，而 `not_disassemblable` 有可能是模型限制而非真锁死。逐条行号见 [PRINCIPLES.md](PRINCIPLES.md) 第 10 节。
 
 ### BurrTools 能不能自己生成（调研结论，v0.8.0）
 

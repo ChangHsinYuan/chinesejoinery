@@ -1,7 +1,7 @@
 # 鲁班锁生成器（generator）
 
 > 三步计划第 1 步：开源的体素互锁拼装生成器。本文是工作文档，随讨论更新。
-> 使用指南：[USAGE.md](USAGE.md)；能力边界与生成算法：[DESIGN.md](DESIGN.md)。
+> 使用指南：[USAGE.md](USAGE.md)；原理与数据结构：[PRINCIPLES.md](PRINCIPLES.md)；能力边界与生成算法：[DESIGN.md](DESIGN.md)。
 > 相关：`../assembly/`（第 2 步 零件装配数据集）；`../`（六根锁礼物工程，提供基准数据和打印管线）。
 
 ## <font color="#FF0000"><b>输入一个杆数，它自己设计一把锁</b></font>
