@@ -1,0 +1,160 @@
+{
+  "id": "gen-burr8-seed0-L6_4666-4",
+  "name": "burr8 8-rod lock (L6_4666#4)",
+  "unit_mm": 10.0,
+  "clearance_mm": 0.15,
+  "pieces": [
+    {
+      "step": "step1",
+      "piece": "p16f512a9",
+      "file": "step1_p16f512a9.stl",
+      "voxels": 17,
+      "size_mm": [
+        59.7,
+        19.7,
+        19.7
+      ],
+      "tris": 444,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 16.2,
+      "bed_contact_cm2": 8.732,
+      "bridge_cm2": 0.999,
+      "long_axis": "z",
+      "roll_deg": 270
+    },
+    {
+      "step": "step2",
+      "piece": "p500d4d0e",
+      "file": "step2_p500d4d0e.stl",
+      "voxels": 15,
+      "size_mm": [
+        59.7,
+        19.7,
+        19.7
+      ],
+      "tris": 384,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 14.17,
+      "bed_contact_cm2": 8.731,
+      "bridge_cm2": 0.97,
+      "long_axis": "x",
+      "roll_deg": 90
+    },
+    {
+      "step": "step3",
+      "piece": "p88ff6a11",
+      "file": "step3_p88ff6a11.stl",
+      "voxels": 20,
+      "size_mm": [
+        59.7,
+        19.7,
+        19.7
+      ],
+      "tris": 480,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 19.17,
+      "bed_contact_cm2": 10.731,
+      "bridge_cm2": 0.97,
+      "long_axis": "x",
+      "roll_deg": 0
+    },
+    {
+      "step": "step4",
+      "piece": "p8921a45a",
+      "file": "step4_p8921a45a.stl",
+      "voxels": 20,
+      "size_mm": [
+        59.7,
+        19.7,
+        19.7
+      ],
+      "tris": 516,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 19.14,
+      "bed_contact_cm2": 10.731,
+      "bridge_cm2": 0.0,
+      "long_axis": "y",
+      "roll_deg": 270
+    },
+    {
+      "step": "step5",
+      "piece": "pa0f33618",
+      "file": "step5_pa0f33618.stl",
+      "voxels": 16,
+      "size_mm": [
+        59.7,
+        19.7,
+        19.7
+      ],
+      "tris": 444,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 15.2,
+      "bed_contact_cm2": 10.761,
+      "bridge_cm2": 0.97,
+      "long_axis": "z",
+      "roll_deg": 180
+    },
+    {
+      "step": "step6",
+      "piece": "paeae0378",
+      "file": "step6_paeae0378.stl",
+      "voxels": 16,
+      "size_mm": [
+        59.7,
+        19.7,
+        19.7
+      ],
+      "tris": 420,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 15.14,
+      "bed_contact_cm2": 9.701,
+      "bridge_cm2": 0.0,
+      "long_axis": "z",
+      "roll_deg": 0
+    },
+    {
+      "step": "step7",
+      "piece": "pc2f68f31",
+      "file": "step7_pc2f68f31.stl",
+      "voxels": 16,
+      "size_mm": [
+        59.7,
+        19.7,
+        19.7
+      ],
+      "tris": 420,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 15.14,
+      "bed_contact_cm2": 8.701,
+      "bridge_cm2": 0.999,
+      "long_axis": "y",
+      "roll_deg": 90
+    },
+    {
+      "step": "step8",
+      "piece": "pe69af8f1",
+      "file": "step8_pe69af8f1.stl",
+      "voxels": 19,
+      "size_mm": [
+        59.7,
+        19.7,
+        19.7
+      ],
+      "tris": 456,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 18.23,
+      "bed_contact_cm2": 9.761,
+      "bridge_cm2": 0.97,
+      "long_axis": "y",
+      "roll_deg": 270
+    }
+  ]
+}
