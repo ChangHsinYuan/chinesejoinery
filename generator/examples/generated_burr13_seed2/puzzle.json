@@ -99,6 +99,7 @@
       "planner": "local_search",
       "completion": "local_search",
       "pre_moves": 0,
+      "require_unique": false,
       "route": "structured",
       "dims": [
         6,
@@ -205,7 +206,7 @@
       },
       "layouts": 2,
       "skeletons": 0,
-      "time_s": 20.73
+      "time_s": 19.6
     },
     "printability": {
       "p0497735c": {

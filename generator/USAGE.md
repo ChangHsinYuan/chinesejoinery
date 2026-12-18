@@ -89,7 +89,8 @@ D:\miniconda\python.exe -m lubanlock gen --rods 8 --seed 0 --route free --out ou
 - 通用路线固定 **keyed + level≥1**，并且要求**完整拆解计划**（一件件真能拆到底，不是只有一根能动）。所以内置家族专用的 `--level / --mode / --pre-moves / --allow-empty / --multi / --completion / --planner / --max-attempts / --max-depth / --max-states / --search-nodes` 对它无效，和 `--rods` 一起给会以退出码 2 停下并列出冲突项；搜索预算改用 `--time-limit`（默认 60 秒）。
 - `--verbose` 逐层打印：每个 L 有多少个干净布局、当前布局的 `split / union / contested / terms`、每个候选复评的结果和耗时（`not_disassemblable` / `deadline` / `通过`）。搜不到时退出码 1，报错信息带 `layouts / skeletons / searched / rejected` 统计，方便判断该加预算还是换 seed。
 - 桥接不再是内置家族那样的 0。生成完成时会提示 `提示：最大桥接 X.XX cm²，verify 请加 --max-bridge-cm2 X.XX`，`puzzle.json` 的 `provenance.print.max_bridge_cm2` 也记着这个值，照抄给 `verify` 即可（`--max-bridge-cm2` 手动传会覆盖默认阈值）。
-- `puzzle.json` 的 provenance 多这些字段：`route`、`dims`、`slots`、`split`、`union`、`contested`、`disassembly_moves`。STL / 3mf / GIF 照旧：`export --all`。
+- **唯一装配按杆数自动**：≤12 杆默认要求，**13 杆起默认不要求**（实测唯一装配穷尽一次：12 杆 8–48 秒 / 候选，13 杆整把 115–141 秒，14 杆 seed 0 在 300 秒内穷不尽）。`--unique` 强制要求，`--no-unique` 强制不要求，两者互斥；实际生效值写进 `provenance.generation.require_unique`，生成完成时额外打印一行「唯一装配：已要求 / 未要求」。内置家族不受影响（一直是「默认要求，`--no-unique` 关」）。
+- `puzzle.json` 的 provenance 多这些字段：`route`、`dims`、`slots`、`split`、`union`、`contested`、`disassembly_moves`、`generation.require_unique`。STL / 3mf / GIF 照旧：`export --all`。
 
 实测（`D:\miniconda\python.exe`，base 环境，单线程）：
 
@@ -103,14 +104,16 @@ D:\miniconda\python.exe -m lubanlock gen --rods 8 --seed 0 --route free --out ou
 | 12 | `--rods 12 --seed 0 --no-unique --time-limit 240` | 命中，5×5×5 / 4+4+4，12 件 4–14 格，拆 12 步，桥接 2.91 | 16.8 s |
 | 12 | `--rods 12 --seed 1 --no-unique` / `--seed 2 --no-unique` | 都命中 | 3.1 s / 10.0 s |
 | 12 | `--rods 12 --route free --seed 0 --no-unique` | 命中，6×7×7 / 4+4+4，12 件 10–23 格 | 1.0 s |
-| 13 | `--rods 13 --seed 0`（默认唯一装配，60 秒） | **失败**，候选几乎全被判 `not_disassemblable`：seed 0 前 4 个骨架复评 38 个候选，拆解深度直方图 `{1: 26, 2: 10, 3: 1, 4: 1}`（四分之三抽出第一根就死） | 60.1 s |
-| 13 | `--rods 13 --seed 0/1/2/3 --no-unique --time-limit 120` | **4/4 命中**，全部 6×6×6，13 件，拆 13–14 步，最小件 1–7 格 | 17.9–32.3 s |
-| 13 | `--rods 13 --seed 0/1 --time-limit 300`（保留唯一装配） | 都命中；seed 0 与 `--no-unique` 跑出的零件集合与 id 完全相同（拒收统计也一致：39 复评 / 38 拆不完），只是慢 | 115.0 s / 140.9 s |
-| 14 | `--rods 14 --seed 0/1/2/3 --no-unique --time-limit 120` | **4/4 命中**，全部 6×6×6，14 件，拆 14–15 步，最小件 5–9 格 | 7.5–32.2 s |
-| 14 | `--rods 14 --seed 0/1 --time-limit 300`（保留唯一装配） | seed 1 命中；seed 0 未命中（拒收 105 个：93 拆不完 + 9 不唯一 + 3 超时） | 73.2 s / 300 s |
-| 15 | `--rods 15 --seed 0/1/2/3 --no-unique --time-limit 120` | 3/4 命中（seed 2 未命中，120 秒扫到 8 布局 / 31 骨架 / 479 计划），拆 15–20 步，最小件 3–4 格 | 29.1–47.9 s |
+| 13 | `--rods 13 --seed 0`（**新默认**：13 杆起自动关唯一装配，60 秒默认预算） | **命中**，6×6×6 / 5+4+4，13 件 1–18 格，拆 14 步，桥接 2.94 | 28.8 s |
+| 13 | `--rods 13 --seed 3`（新默认，60 秒） | **命中**，6×6×6，13 件 7–15 格，拆 14 步，桥接 1.97 | 15.4 s |
+| 13 | 旧默认（13 杆也要求唯一装配）在 60 秒内 | **失败**，候选几乎全被判 `not_disassemblable`：seed 0 前 4 个骨架复评 38 个候选，拆解深度直方图 `{1: 26, 2: 10, 3: 1, 4: 1}`（四分之三抽出第一根就死）——卡点是拆解而非唯一性，所以默认改成不要求唯一 | 60.1 s |
+| 13 | `--rods 13 --seed 0/1/2/3 --time-limit 120` | **4/4 命中**，全部 6×6×6，13 件，拆 13–14 步，最小件 1–7 格 | 17.9–32.3 s |
+| 13 | `--rods 13 --seed 0/1 --unique --time-limit 300`（手动加回唯一装配） | 都命中；seed 0 与默认跑出的零件集合与 id 完全相同（拒收统计也一致：39 复评 / 38 拆不完），只是慢 | 115.0 s / 140.9 s |
+| 14 | `--rods 14 --seed 0/1/2/3 --time-limit 120` | **4/4 命中**，全部 6×6×6，14 件，拆 14–15 步，最小件 5–9 格 | 7.5–32.2 s |
+| 14 | `--rods 14 --seed 0/1 --unique --time-limit 300`（手动加回唯一装配） | seed 1 命中；seed 0 未命中（拒收 105 个：93 拆不完 + 9 不唯一 + 3 超时） | 73.2 s / 300 s |
+| 15 | `--rods 15 --seed 0/1/2/3 --time-limit 120` | 3/4 命中（seed 2 未命中，120 秒扫到 8 布局 / 31 骨架 / 479 计划），拆 15–20 步，最小件 3–4 格 | 29.1–47.9 s |
 
-一句话经验：**4–11 杆直接用默认预算就行；12 杆起加 `--no-unique` 并把 `--time-limit` 放大**（12 杆关唯一性后 3.1–16.8 秒命中，13–15 杆 7.5–47.9 秒命中）。搜索侧本来就是命中即停（`_probe_terms` 首个通过严格复评就返回、structured 命中就不再跑 free），所以慢只慢在「完整拆解」这一关的复评上。杆数多、盒子小时会出现极碎零件（12 杆 seed 1、13 杆 seed 0 各有一件只有 1 格）。完整数据与原因见 [DESIGN.md](DESIGN.md) 第三节。
+一句话经验：**4–11 杆直接用默认预算；12 杆加 `--no-unique` 并把 `--time-limit` 放大；13 杆起这一条已经是默认**——`gen --rods 13` 空手在 60 秒默认预算里就能命中（seed 0 28.8 秒、seed 3 15.4 秒），14 杆同样，15 杆建议 `--time-limit 120`。要唯一装配证明就显式 `--unique`（12 杆及以下仍是默认要求）。搜索侧本来就是命中即停（`_probe_terms` 首个通过严格复评就返回、structured 命中就不再跑 free），所以慢只慢在「完整拆解」这一关的复评上。杆数多、盒子小时会出现极碎零件（12 杆 seed 1、13 杆 seed 0 各有一件只有 1 格，目前生成器没有最小件格数门槛）。完整数据与原因见 [DESIGN.md](DESIGN.md) 第三节。
 
 表里 12 杆 seed 0 与 13 杆 seed 2 这两把已经导出完整产物在 `examples\generated_burr12_seed0\`、`examples\generated_burr13_seed2\`（各含分件 STL + 整锁 `assembled.stl` + 3mf + `assembly.gif` + 5 张预览），复现命令：
 
@@ -119,7 +122,7 @@ D:\miniconda\python.exe -m lubanlock gen --rods 12 --seed 0 --no-unique --time-l
 D:\miniconda\envs\rc-py312\python.exe -m lubanlock export examples\generated_burr12_seed0\puzzle.json --outdir examples\generated_burr12_seed0 --all
 D:\miniconda\python.exe -m lubanlock verify examples\generated_burr12_seed0\puzzle.json --max-bridge-cm2 2.91
 
-D:\miniconda\python.exe -m lubanlock gen --rods 13 --seed 2 --no-unique --time-limit 180 --out examples\generated_burr13_seed2\puzzle.json
+D:\miniconda\python.exe -m lubanlock gen --rods 13 --seed 2 --time-limit 180 --out examples\generated_burr13_seed2\puzzle.json
 D:\miniconda\envs\rc-py312\python.exe -m lubanlock export examples\generated_burr13_seed2\puzzle.json --outdir examples\generated_burr13_seed2 --all
 D:\miniconda\python.exe -m lubanlock verify examples\generated_burr13_seed2\puzzle.json --max-bridge-cm2 1.97
 ```
@@ -141,7 +144,8 @@ D:\miniconda\python.exe -m lubanlock verify examples\generated_burr13_seed2\puzz
 | `--mode keyed/proper/any` | 有 key / 无 key / 都行（默认 keyed） |
 | `--level N` | 要求最小 level（实心骨架目前只出 level 1，填 2 会生成失败返回 1） |
 | `--no-printable` | 跳过可打印性过滤（桥接、床面） |
-| `--no-unique` | 不要求装配唯一 |
+| `--no-unique` | 不要求装配唯一（`--rods` 时 13 杆起已是默认） |
+| `--unique` | 强制要求装配唯一，覆盖 `--rods` 13 杆起的默认关闭（与 `--no-unique` 互斥） |
 | `--pre-moves N` | 拆解计划里的有界预步数（默认 0） |
 | `--max-attempts N` | 最多试多少个拆解计划（默认 2000） |
 | `--allow-empty` | 允许争议格谁都不归（非实心、有空格） |

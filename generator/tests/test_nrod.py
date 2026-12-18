@@ -29,6 +29,7 @@ from lubanlock.nrod import (  # noqa: E402
     _structured_Ls,
     _structured_layouts,
     _structured_splits,
+    _UNIQUE_MAX_RODS,
 )
 
 
@@ -151,6 +152,39 @@ class TestGeneratedPuzzles(unittest.TestCase):
         self.assertEqual(validate_puzzle(puzzle), [])
         self.assertEqual(len(puzzle['pieces']), 7)
 
+    def test_require_unique_written_to_provenance(self):
+        gen = self.eight['provenance']['generation']
+        self.assertIs(gen['require_unique'], True)
+
+    def _unique_seen(self, rods, **kw):
+        """把搜索入口换成假实现，只读它拿到的 strict_cfg，不真的搜。"""
+        from lubanlock import nrod as nrod_mod
+        seen = {}
+
+        def fake(n, rng, stats, deadline, strict_cfg, **kwargs):
+            seen['require_unique'] = strict_cfg['require_unique']
+            return None
+
+        orig = nrod_mod._search_structured
+        nrod_mod._search_structured = fake
+        try:
+            with self.assertRaises(RuntimeError):
+                generate_nrod(rods, seed=0, route='structured', time_limit=5.0, **kw)
+        finally:
+            nrod_mod._search_structured = orig
+        return seen['require_unique']
+
+    def test_unique_default_follows_rod_count(self):
+        self.assertEqual(_UNIQUE_MAX_RODS, 12)
+        for rods in (8, 12):
+            self.assertTrue(self._unique_seen(rods), f'{rods} 杆默认应要求唯一装配')
+        for rods in (13, 15):
+            self.assertFalse(self._unique_seen(rods), f'{rods} 杆默认应不要求唯一装配')
+
+    def test_explicit_require_unique_overrides_default(self):
+        self.assertTrue(self._unique_seen(13, require_unique=True))
+        self.assertFalse(self._unique_seen(8, require_unique=False))
+
 
 class TestCli(unittest.TestCase):
     def test_gen_rods_then_verify(self):
@@ -163,6 +197,7 @@ class TestCli(unittest.TestCase):
             text = buf.getvalue()
             self.assertEqual(rc, 0, text)
             self.assertIn('route=structured', text)
+            self.assertIn('唯一装配：已要求', text)
             puzzle = json.loads(out.read_text(encoding='utf-8'))
             limit = puzzle['provenance']['print']['max_bridge_cm2']
             buf = StringIO()
@@ -184,6 +219,35 @@ class TestCli(unittest.TestCase):
         with self.assertRaises(SystemExit):
             with redirect_stdout(StringIO()):
                 cli_main(['gen', '--family', 'burr6', '--rods', '8'])
+
+    def test_unique_flags_are_exclusive(self):
+        with self.assertRaises(SystemExit):
+            with redirect_stdout(StringIO()):
+                cli_main(['gen', '--rods', '13', '--unique', '--no-unique'])
+
+    def _cli_require_unique(self, rods, flags):
+        """拦下 generate_nrod，只看 CLI 传出的三态值，不真的搜索。"""
+        from lubanlock import cli as cli_mod
+        seen = {}
+
+        def stub(n, **kw):
+            seen['require_unique'] = kw['require_unique']
+            raise ValueError('stub')
+
+        orig = cli_mod.generate_nrod
+        cli_mod.generate_nrod = stub
+        try:
+            with redirect_stdout(StringIO()):
+                rc = cli_main(['gen', '--rods', str(rods)] + flags)
+        finally:
+            cli_mod.generate_nrod = orig
+        self.assertEqual(rc, 1)
+        return seen['require_unique']
+
+    def test_cli_unique_flags_are_tristate(self):
+        self.assertIsNone(self._cli_require_unique(13, []))
+        self.assertIs(self._cli_require_unique(13, ['--unique']), True)
+        self.assertIs(self._cli_require_unique(8, ['--no-unique']), False)
 
     def test_unknown_route_reaches_generator_error(self):
         buf = StringIO()

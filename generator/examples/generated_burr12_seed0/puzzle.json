@@ -93,6 +93,7 @@
       "planner": "local_search",
       "completion": "local_search",
       "pre_moves": 0,
+      "require_unique": false,
       "route": "structured",
       "dims": [
         5,
@@ -193,7 +194,7 @@
       },
       "layouts": 2,
       "skeletons": 0,
-      "time_s": 14.16
+      "time_s": 14.76
     },
     "printability": {
       "p06d7e6d9": {

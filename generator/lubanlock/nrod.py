@@ -48,6 +48,9 @@ _FREE_DEFAULTS = {
     'restarts': 1,
 }
 _STRICT_MAX_DEPTH = 10
+# 唯一装配的精确覆盖成本随杆数暴涨（实测：12 杆单候选 8–48 秒，13 杆整把 115–141 秒，
+# 14 杆 seed 0 在 300 秒内穷不尽），所以 13 杆起默认不要求，由调用方显式 --unique 打开。
+_UNIQUE_MAX_RODS = 12
 _STRICT_MAX_STATES = 200_000
 
 
@@ -875,7 +878,7 @@ def _finalize(pieces, skel, plan, metrics, reports, *, seed, rods, route_used, s
 
 
 def generate_nrod(rods, *, seed=0, route='auto', time_limit=60.0,
-                  require_unique=True, printable=True, unit=10.0,
+                  require_unique=None, printable=True, unit=10.0,
                   clearance=0.15, max_bridge_cm2=None, min_bed_cm2=0.0,
                   name=None, verbose=False):
     """生成 N 杆鲁班锁 puzzle.json。
@@ -883,10 +886,14 @@ def generate_nrod(rods, *, seed=0, route='auto', time_limit=60.0,
     已知杆数（6/9/10/11）直接调用 generate_puzzle；其余杆数按 route 走
     structured（对称定向搜索）/ free（自由探索）/ auto（先 structured 后 free）。
     max_bridge_cm2=None 时不按桥接拒收，最终把实际最大桥接记为阈值。
+    require_unique=None 时按杆数自动：≤12 杆要求唯一装配，≥13 杆不要求
+    （实际生效值写进 provenance.generation.require_unique）。
     返回 (puzzle, info)；预算用完仍无解时抛 RuntimeError。
     """
     if isinstance(rods, bool) or not isinstance(rods, int):
         raise ValueError(f'rods must be an integer, got {rods!r}')
+    if require_unique is None:
+        require_unique = rods <= _UNIQUE_MAX_RODS
     if route not in ROUTES:
         raise ValueError(f'unknown route: {route!r}')
     if rods in KNOWN_RODS:
@@ -942,6 +949,7 @@ def generate_nrod(rods, *, seed=0, route='auto', time_limit=60.0,
         'planner': 'local_search',
         'completion': 'local_search',
         'pre_moves': 0,
+        'require_unique': bool(require_unique),
         'route': hit['route'],
         'dims': list(sk.dims),
         'slots': [list(s) for s in sk.slots],

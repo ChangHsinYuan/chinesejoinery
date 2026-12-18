@@ -88,7 +88,8 @@ def cmd_gen(args):
             puzzle, info = generate_nrod(
                 args.rods, seed=args.seed, route=args.route,
                 time_limit=args.time_limit,
-                require_unique=not args.no_unique,
+                require_unique=(False if args.no_unique else
+                                True if args.unique else None),
                 printable=not args.no_printable, unit=args.unit,
                 clearance=args.clearance, max_bridge_cm2=args.max_bridge_cm2,
                 name=args.name, verbose=args.verbose)
@@ -156,6 +157,17 @@ def cmd_gen(args):
     print(f'  生成统计：plans={tot["plans"]} feasible={tot["feasible_plans"]} '
           f'completions={tot["completions"]} evaluated={tot["evaluated"]} '
           f'rejected={prov["generation"]["rejected"]}')
+    uniq_eff = prov['generation'].get('require_unique', not args.no_unique)
+    if uniq_eff:
+        why = ('显式 --unique' if args.unique
+               else '≤12 杆默认' if args.rods is not None else '默认')
+        uniq_note = f'已要求（{why}，命中即证明唯一）'
+    else:
+        if args.no_unique:
+            uniq_note = '未要求（显式 --no-unique）'
+        else:
+            uniq_note = '未要求（--rods 13 杆起默认，加 --unique 强制要求）'
+    print('  唯一装配：' + uniq_note)
     bridges = [r['bridge_cm2'] for r in (prov.get('printability') or {}).values()]
     if bridges and max(bridges) > 0:
         print(f'  提示：最大桥接 {max(bridges):.2f} cm²，verify 请加 '
@@ -340,7 +352,11 @@ def build_parser():
     g.add_argument('--out', default=None, help='输出 puzzle.json 路径（默认 <id>.json）')
     g.add_argument('--level', type=int, default=1, help='最小 level（burr6 经典骨架实测为 1）')
     g.add_argument('--mode', choices=['keyed', 'proper', 'any'], default=None)
-    g.add_argument('--no-unique', action='store_true', help='不要求唯一装配')
+    uniq = g.add_mutually_exclusive_group()
+    uniq.add_argument('--no-unique', action='store_true',
+                      help='不要求唯一装配（--rods 时 13 杆起已是默认）')
+    uniq.add_argument('--unique', action='store_true',
+                      help='强制要求唯一装配（覆盖 --rods 13 杆起的默认关闭）')
     g.add_argument('--no-printable', action='store_true', help='不做可打印性过滤')
     g.add_argument('--max-bridge-cm2', type=float, default=None,
                    help='单件桥接面积上限（cm²）；不传则六/九/十/十一杆用 0，通用 N 杆只记录实测值')
