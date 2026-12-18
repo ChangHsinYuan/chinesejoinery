@@ -184,20 +184,23 @@
 
 ### 严格复评链（两条路线共用）
 
-局部搜索给出的只是一份「争议格归属表」→ 零件形状，离一把合格的锁还差四道关，`_strict_eval` 按顺序过：
+局部搜索给出的只是一份「争议格归属表」→ 零件形状，离一把合格的锁还差五道关，`_strict_eval` 按顺序过：
 
-1. `evaluate_pieces(mode='keyed', min_level=1, require_unique=..., max_depth=10, max_states=200_000)`：装配态恰 1 件可动、单轴、能脱出，level≥1；要唯一时走 `solve_assemblies(canonical=True)` 精确覆盖。
-2. `_full_disassembly_plan`：反复 `solve_level` 取下一个最优步、把脱出的件从状态里删掉，直到 n 件全部取出。八杆脚本阶段的经验是「有 key 不等于拆得完」，所以这一关是硬要求，步数记进 `provenance.disassembly_moves`。
-3. `piece_report` 网格：每件侵蚀 0.15 mm 后闭合、朝向一致、体积 > 0。
-4. 桥接 / 床面阈值：`max_bridge_cm2=None`（默认）时不按桥接拒收，改把命中那把锁的实际最大桥接记进 `provenance.print.max_bridge_cm2`，`verify` 按这个阈值对账（CLI 会在生成完成时打印「verify 请加 `--max-bridge-cm2 X.XX`」）。
+1. **最小格数门槛** `min_piece_cells`（默认 `_MIN_PIECE_CELLS = 4` = 一整个 2×2 断面）：任一零件格数低于门槛直接记 `tiny_piece` 拒收。放在最前面是因为它 O(N) 就能算，而下面的求解器要跑秒级——1 格碎件本来就不可打印，没必要为它花一次精确覆盖穷尽。`--min-piece-cells 0` 关闭。
+2. `evaluate_pieces(mode='keyed', min_level=1, require_unique=..., max_depth=10, max_states=200_000)`：装配态恰 1 件可动、单轴、能脱出，level≥1；要唯一时走 `solve_assemblies(canonical=True)` 精确覆盖。
+3. `_full_disassembly_plan`：反复 `solve_level` 取下一个最优步、把脱出的件从状态里删掉，直到 n 件全部取出。八杆脚本阶段的经验是「有 key 不等于拆得完」，所以这一关是硬要求，步数记进 `provenance.disassembly_moves`。
+4. `piece_report` 网格：每件侵蚀 0.15 mm 后闭合、朝向一致、体积 > 0。
+5. 桥接 / 床面阈值：`max_bridge_cm2=None`（默认）时不按桥接拒收，改把命中那把锁的实际最大桥接记进 `provenance.print.max_bridge_cm2`，`verify` 按这个阈值对账（CLI 会在生成完成时打印「verify 请加 `--max-bridge-cm2 X.XX`」）。
 
-`--no-printable` 时第 4 关整个跳过。
+`--no-printable` 时第 5 关整个跳过。
 
 ### 时间预算与可复现性
 
 `--time-limit`（默认 60 秒）是墙上时间，但只在**阶段之间**生效：局部搜索的每轮预算是纯步数（`steps=1500`、`restarts=1`），`_strict_eval` 在求解器关和拆解计划关之前各查一次截止，`_full_disassembly_plan` 每解一步查一次。单关内部不可中断，所以实际耗时 = 预算 + 最多一个阶段的溢出（12 杆实测一关 47.5 秒）。可复现性由此保证：同一 seed 只要命中，逐字节相同，唯一例外是 `provenance.generation.time_s`；`tests/test_nrod.py` 用剥掉 `time_s` 后的逐字节对拍测这条性质。
 
 ### 实测
+
+下表除注明外是 `min_piece_cells` 门槛加入**之前**扫的（当时的默认没有格数门槛，所以会出现 1 格碎件）；门槛后的同口径对照见「要点四条」之后那张表。
 
 | 杆数 | 路线 | seed / 预算 | 结果 | 墙上时间 | 骨架与拆解 |
 |---|---|---|---|---|---|
@@ -230,9 +233,22 @@
 
 1. **预算守得住**：12 / 13 / 14 杆 `--time-limit 60` 实测 60.1–62.2 秒退出（溢出 <3 秒，来自最后一步 `solve_level` 的 BFS）。
 2. **瓶颈是「完整拆解」这一关，不是几何搜索**：13 杆一个 L 就有上万个干净骨架候选，每个候选复评只花零点几到几秒，但几乎全被判 `not_disassemblable`——第一抽合法、拆到一半卡死。12 杆默认唯一装配路径同理（17 个候选只 2 个进复评，各花 8.3 / 48 秒）。不过这一关是**过得去的**：关唯一性 + 120 秒预算下 13 / 14 / 15 杆共 12 个 seed 命中 11 个（唯一失败是 15 杆 seed 2），命中即停本来就在三层做好（`_probe_terms` 首个通过严格复评即返回、`_search_structured` / `_search_free` 首个命中即返回、structured 命中后不再跑 free），所以之前「13 杆以上失败」其实是默认 60 秒 + 默认唯一装配两个默认值叠出来的。
-3. **所以 13 杆起默认不要求唯一装配**（`_UNIQUE_MAX_RODS = 12`，`require_unique=None` 时按杆数自动，生效值写进 `provenance.generation.require_unique`）：唯一装配的精确覆盖在 12 杆上单候选就要 8–48 秒，13 杆整把 115–141 秒，14 杆 seed 0 在 300 秒内穷不尽；而对 13 杆它又刷不掉任何候选（seed 0 加 `--unique` 跑出的零件集合与 id 与默认完全相同）。改默认之后 `gen --rods 13` 空手就能出锁（seed 0 28.8 秒、seed 3 15.4 秒）。要唯一装配证明就显式 `--unique`，12 杆及以下仍是默认要求。
-4. **附带代价是零件会变碎**：杆数多、盒子小（12 杆 5×5×5 只有 112 格）时会出现极碎零件（12 杆 seed 1、13 杆 seed 0 各有一件仅 1 格，打印出来就是个 9.7 mm 小立方）。目前生成器**没有最小件格数门槛**，13–15 杆实测最小件 1–9 格不等；要「每根都像杆」得加一道 `min_piece_cells` 复评门槛（会把命中率往下压，尚未实现）。
+3. **所以 13 杆起默认不要求唯一装配**（`_UNIQUE_MAX_RODS = 12`，`require_unique=None` 时按杆数自动，生效值写进 `provenance.generation.require_unique`）：唯一装配的精确覆盖在 12 杆上单候选就要 8–48 秒，13 杆整把 115–141 秒，14 杆 seed 0 在 300 秒内穷不尽；而对 13 杆它又刷不掉任何候选（seed 0 加 `--unique` 跑出的零件集合与 id 与默认完全相同）。改默认之后 `gen --rods 13` 空手就能出锁（门槛前 seed 0 28.8 秒、seed 3 15.4 秒；现在带格数门槛是 16.9–41.3 秒，见要点 4）。要唯一装配证明就显式 `--unique`，12 杆及以下仍是默认要求。
+4. **附带代价是零件会变碎，所以复评加了最小格数门槛**：杆数多、盒子小（12 杆 5×5×5 只有 112 格）时局部搜索会把一根杆削到只剩 1 格（12 杆 seed 1、13 杆 seed 0 各有一件就是个 9.7 mm 立方）。这种碎件**确实锁得住**——13 杆 seed 0 那件 `paa9c9e43`（1 格，位于 (2,2,3)）逐方向量过：六个方向的滑动距离全是 0 格，挡它的是 5 个不同邻居（+x 与 −y 是 `pe2946e35`、−x 是 `p0c5763b7`、+y 与 −z 是 `p4284ed25`、+z 是 `pad2c8a24`），拆解计划里它第 6 步沿 −x 抽出。问题不在互锁而在手感：9.7 mm 立方手指捏不住，也不配叫「一根杆」。于是 `_strict_eval` 现在**第一件事**就是 `min_piece_cells`（默认 `_MIN_PIECE_CELLS = 4` = 一整个 2×2 断面，`--min-piece-cells 0` 关闭，生效值写进 `provenance.generation.min_piece_cells`，CLI 打印「最小零件：X 格」）。门槛排在求解器之前意味着它只多刷候选、不会让同一 seed 的命中变早，所以加了门槛之后某些 seed 会换成另一把锁而不是更早出锁。
 
-**入库示例**：`examples/generated_burr12_seed0/` 就是表中 seed 0 / 240 秒那一把（`gen --rods 12 --seed 0 --no-unique --time-limit 240`，`provenance.generation.time_s=14.76`——墙上时间随机器状态在 14.2–16.8 秒之间浮动，零件逐字段不变：5×5×5、split 4+4+4、union 112、12 件 4–14 格、拆 12 步、桥接 2.91、`require_unique=false`），导出链走全套 `export --all`（12 件 STL + `report.json` + 整锁 `assembled.stl` 49.7 mm 立方 / 2736 三角 / 105.5 cm³ + `gen-burr12-seed0.3mf` 带切片模板 + `assembly.gif` 118 帧 1305 KB + `preview/01…05`），`verify --max-bridge-cm2 2.91` 7 项全 PASS。`scripts/render_preview.py` 的零件一览页脚现在按 `provenance.print.max_bridge_cm2` 打印实际阈值（阈值 0 才写「无支撑可打印」，否则写「悬空面需支撑或放宽桥接」），八杆两个示例的 `03_parts_overview.png` 已按新页脚重渲染。
+**加门槛后重跑**（同一台机器单线程，`route=auto`、`require_unique` 交给默认、`min_piece_cells=4`，脚本 `out/sweep.py`）：
 
-`examples/generated_burr13_seed2/` 是表中 13 杆 seed 2 那一把（新默认下重跑：`gen --rods 13 --seed 2 --time-limit 180`，`provenance.generation.time_s=19.6`，旧文档里的 20.73 秒是同一条搜索的另一次墙上计时；6×6×6、split 5+4+4、union 160、13 件 5–17 格、拆 13 步全为直抽、桥接 1.97、`require_unique=false`），同一套导出链产出 13 件 STL + `report.json`（Σ 体积 151.1 cm³）+ 整锁 `assembled.stl` 59.7 mm 立方 / 4020 三角 + `gen-burr13-seed2.3mf` 带切片模板 + `assembly.gif` 126 帧 1582 KB + `preview/01…05`，`verify --max-bridge-cm2 1.97` 7 项全 PASS（含 `escape_orders` 886896 序列 / 7904 零件顺序对账）。
+| 杆数 | 预算 | 结果 | 最小件格数（seed 0/1/2/3） | 用时 | 与门槛前差在哪 |
+|---|---|---|---|---|---|
+| 4 / 5 / 7 / 8 | 60 s | **16/16 命中** | 4 杆 10/12/10/13、5 杆 15/13/14/12、7 杆 12/12/11/13、8 杆 9/8/9/5 | 0.2–6.3 s | 一个候选都没被刷掉：杆数小时本来就是整根 2×2 断面 |
+| 12（`--no-unique`） | 240 s | **4/4 命中** | 4 / 6 / 5 / 5 | 9.0–14.7 s | seed 0 与入库示例逐字段相同（已 diff 核对，只是拒收里分出 3 个 `tiny_piece`）；seed 1 原来含一件 1 格，换成最小件 6 格的另一把（3.1 → 9.0 秒） |
+| 12（默认要唯一装配） | 120 s | 2/4（seed 2 / 3 由 free 路线救回） | — / — / 8 / 10 | 86.4 / 91.3 s | 失败的 seed 0 / 1 拒收里分别有 4 个、5 个 `tiny_piece`，门槛替求解器省下了这些秒级穷尽 |
+| 13 | 120 s | **4/4 命中** | 4 / 5 / 5 / 7 | 16.9–41.3 s | seed 1/2/3 的件数与格数集合和门槛前完全相同；seed 0 从「1 格 + 拆 14 步」换成「4 格 + 拆 13 步」的另一把，32.3 → 41.3 秒 |
+| 14 | 120 s | **4/4 命中** | 9 / 5 / 7 / 5 | 7.4–29.5 s | 四个 seed 的格数集合与拆解步数全部相同（本来就没碎件） |
+| 15 | 120 s | **3/4 命中**（seed 2 仍失败） | 4 / 4 / — / 8 | 27.5–92.1 s | seed 1 相同（最小 4 格，正好过门槛）；seed 0 由 3 格换成 4 格、seed 3 由 3 格换成 8 格（47.9 → 92.1 秒）；seed 2 的 502 个计划里 27 个是碎件 |
+
+结论：门槛没有让任何一档的命中率下降，代价是个别 seed 多刷几个候选；上表所有 seed 的最小件从原来的 1–9 格抬到 4 格以上。把门槛抬到 12 格时 8 杆 seed 0 在 25 秒内 189 个计划刷掉 46 个 `tiny_piece` 仍出不了锁，所以默认取 4（一整个 2×2 断面）而不是更激进的数。
+
+**入库示例**：`examples/generated_burr12_seed0/` 就是表中 seed 0 / 240 秒那一把（`gen --rods 12 --seed 0 --no-unique --time-limit 240`，`provenance.generation.time_s=13.62`——墙上时间随机器状态在 13.6–16.8 秒之间浮动，零件逐字段不变：5×5×5、split 4+4+4、union 112、12 件 4–14 格、拆 12 步、桥接 2.91、`require_unique=false`、`min_piece_cells=4`；加门槛后拒收从「11 个拆不完」分成「3 个 `tiny_piece` + 8 个拆不完」，命中那把没变），导出链走全套 `export --all`（12 件 STL + `report.json` + 整锁 `assembled.stl` 49.7 mm 立方 / 2736 三角 / 105.5 cm³ + `gen-burr12-seed0.3mf` 带切片模板 + `assembly.gif` 118 帧 1305 KB + `preview/01…05`），`verify --max-bridge-cm2 2.91` 7 项全 PASS。`scripts/render_preview.py` 的零件一览页脚现在按 `provenance.print.max_bridge_cm2` 打印实际阈值（阈值 0 才写「无支撑可打印」，否则写「悬空面需支撑或放宽桥接」），八杆两个示例的 `03_parts_overview.png` 已按新页脚重渲染。
+
+`examples/generated_burr13_seed2/` 是表中 13 杆 seed 2 那一把（新默认下重跑：`gen --rods 13 --seed 2 --time-limit 180`，`provenance.generation.time_s=19.35`，文档里出现过的 20.73 / 19.6 秒是同一条搜索的另几次墙上计时；6×6×6、split 5+4+4、union 160、13 件 5–17 格、拆 13 步全为直抽、桥接 1.97、`require_unique=false`、`min_piece_cells=4`；拒收由「20 个拆不完」分成「18 拆不完 + 2 个 `tiny_piece`」，命中那把不变），同一套导出链产出 13 件 STL + `report.json`（Σ 体积 151.1 cm³）+ 整锁 `assembled.stl` 59.7 mm 立方 / 4020 三角 + `gen-burr13-seed2.3mf` 带切片模板 + `assembly.gif` 126 帧 1582 KB + `preview/01…05`，`verify --max-bridge-cm2 1.97` 7 项全 PASS（含 `escape_orders` 886896 序列 / 7904 零件顺序对账）。

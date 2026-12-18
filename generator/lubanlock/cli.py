@@ -20,7 +20,7 @@ from .exporter import (
 )
 from .fastsolver import BitSolver
 from .generator import FAMILY_BURR6, FAMILY_BURR9, FAMILY_BURR10, FAMILY_BURR11, generate_puzzle
-from .nrod import ROUTES, generate_nrod
+from .nrod import KNOWN_RODS, ROUTES, generate_nrod
 from .pieces import is_connected
 from .printability import piece_report, printability_ok
 from .puzzle import assembled_cells, load_puzzle, validate_puzzle, write_puzzle
@@ -80,9 +80,12 @@ def cmd_gen(args):
     t0 = time.time()
     if args.rods is not None:
         bad = _nrod_unsupported(args)
+        if args.min_piece_cells is not None and args.rods in KNOWN_RODS:
+            bad = bad + ['--min-piece-cells']
         if bad:
             print(f'--rods 路线不支持这些开关：{" ".join(bad)}'
-                  '（通用 N 杆只做 keyed + level=1，预算用 --time-limit 控制）')
+                  '（通用 N 杆只做 keyed + level=1，预算用 --time-limit 控制；'
+                  '库内杆数的杆本来就是整根 2×2 断面）')
             return 2
         try:
             puzzle, info = generate_nrod(
@@ -90,6 +93,7 @@ def cmd_gen(args):
                 time_limit=args.time_limit,
                 require_unique=(False if args.no_unique else
                                 True if args.unique else None),
+                min_piece_cells=args.min_piece_cells,
                 printable=not args.no_printable, unit=args.unit,
                 clearance=args.clearance, max_bridge_cm2=args.max_bridge_cm2,
                 name=args.name, verbose=args.verbose)
@@ -97,6 +101,10 @@ def cmd_gen(args):
             print(f'生成失败：{exc}')
             return 1
     else:
+        if args.min_piece_cells is not None:
+            print('--min-piece-cells 只对 --rods 通用路线生效，'
+                  '库内零件族（burr6/9/10/11）的杆本来就是整根 2×2 断面')
+            return 2
         llm_config = _llm_config_from_args(args) if args.planner == 'llm' else None
         try:
             puzzle, info = generate_puzzle(
@@ -168,6 +176,13 @@ def cmd_gen(args):
         else:
             uniq_note = '未要求（--rods 13 杆起默认，加 --unique 强制要求）'
     print('  唯一装配：' + uniq_note)
+    cells_floor = prov['generation'].get('min_piece_cells')
+    if cells_floor is not None:
+        sizes = prov['generation'].get('sizes') or []
+        smallest = min(sizes) if sizes else None
+        note = ('未设门槛' if cells_floor == 0
+                else f'门槛 {cells_floor} 格，--min-piece-cells 0 关闭')
+        print(f'  最小零件：{smallest} 格（{note}）')
     bridges = [r['bridge_cm2'] for r in (prov.get('printability') or {}).values()]
     if bridges and max(bridges) > 0:
         print(f'  提示：最大桥接 {max(bridges):.2f} cm²，verify 请加 '
@@ -357,6 +372,9 @@ def build_parser():
                       help='不要求唯一装配（--rods 时 13 杆起已是默认）')
     uniq.add_argument('--unique', action='store_true',
                       help='强制要求唯一装配（覆盖 --rods 13 杆起的默认关闭）')
+    g.add_argument('--min-piece-cells', type=int, default=None,
+                   help='--rods 路线的单件最少格数门槛，小于它的候选直接拒收（默认 4 = 一整个 '
+                        '2×2 断面，0 关闭；库内零件族不适用）')
     g.add_argument('--no-printable', action='store_true', help='不做可打印性过滤')
     g.add_argument('--max-bridge-cm2', type=float, default=None,
                    help='单件桥接面积上限（cm²）；不传则六/九/十/十一杆用 0，通用 N 杆只记录实测值')

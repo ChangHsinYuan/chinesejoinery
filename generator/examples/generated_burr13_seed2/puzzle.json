@@ -100,6 +100,7 @@
       "completion": "local_search",
       "pre_moves": 0,
       "require_unique": false,
+      "min_piece_cells": 4,
       "route": "structured",
       "dims": [
         6,
@@ -202,11 +203,12 @@
         "evaluated": 21
       },
       "rejected": {
-        "not_disassemblable": 20
+        "not_disassemblable": 18,
+        "tiny_piece": 2
       },
       "layouts": 2,
       "skeletons": 0,
-      "time_s": 19.6
+      "time_s": 19.35
     },
     "printability": {
       "p0497735c": {

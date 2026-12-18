@@ -24,8 +24,10 @@ from lubanlock.nrod import (  # noqa: E402
     _boxes_for,
     _candidate_splits,
     _keyed_terms,
+    _MIN_PIECE_CELLS,
     _score_layout,
     _slots_from_layout,
+    _strict_eval,
     _structured_Ls,
     _structured_layouts,
     _structured_splits,
@@ -66,6 +68,62 @@ class TestKnownRodsDispatch(unittest.TestCase):
             generate_nrod(8, route='random')
         with self.assertRaises(ValueError):
             generate_nrod(8, time_limit=0)
+        with self.assertRaises(ValueError):
+            generate_nrod(8, min_piece_cells=-1)
+        with self.assertRaises(ValueError):
+            generate_nrod(8, min_piece_cells='4')
+        with self.assertRaises(ValueError):
+            generate_nrod(6, min_piece_cells=4)
+
+
+class TestMinPieceCells(unittest.TestCase):
+    """复评门槛：只剩一两格的碎件先拒收，别浪费求解器时间，也别印出一坨捏不住的东西。"""
+
+    TINY = [[(0, 0, 0)], [(1, 0, 0), (1, 0, 1)]]
+
+    def test_constant_is_one_full_cross_section(self):
+        self.assertEqual(_MIN_PIECE_CELLS, 4)
+
+    def test_tiny_piece_rejected_before_solver(self):
+        got = _strict_eval(self.TINY, require_unique=False, max_bridge_cm2=None,
+                           min_piece_cells=_MIN_PIECE_CELLS)
+        self.assertEqual(got, (None, 'tiny_piece', {'min_cells': 1}))
+
+    def test_gate_disabled_reports_other_reason(self):
+        _result, reason, _metrics = _strict_eval(
+            self.TINY, require_unique=False, max_bridge_cm2=None, min_piece_cells=0)
+        self.assertNotEqual(reason, 'tiny_piece')
+
+    def _cells_seen(self, rods, **kw):
+        from lubanlock import nrod as nrod_mod
+        seen = {}
+
+        def fake(n, rng, stats, deadline, strict_cfg, **kwargs):
+            seen['min_piece_cells'] = strict_cfg['min_piece_cells']
+            return None
+
+        orig = nrod_mod._search_structured
+        nrod_mod._search_structured = fake
+        try:
+            with self.assertRaises(RuntimeError):
+                generate_nrod(rods, seed=0, route='structured', time_limit=5.0, **kw)
+        finally:
+            nrod_mod._search_structured = orig
+        return seen['min_piece_cells']
+
+    def test_default_gate_applies_on_generic_route(self):
+        self.assertEqual(self._cells_seen(13), _MIN_PIECE_CELLS)
+
+    def test_explicit_gate_and_disable(self):
+        self.assertEqual(self._cells_seen(13, min_piece_cells=6), 6)
+        self.assertEqual(self._cells_seen(13, min_piece_cells=0), 0)
+
+    def test_gate_recorded_in_provenance(self):
+        puzzle = generate_nrod(7, seed=0, route='structured', time_limit=60.0,
+                               require_unique=False, min_piece_cells=3)[0]
+        gen = puzzle['provenance']['generation']
+        self.assertEqual(gen['min_piece_cells'], 3)
+        self.assertGreaterEqual(min(gen['sizes']), 3)
 
 
 class TestStructuredGeometry(unittest.TestCase):
@@ -225,13 +283,13 @@ class TestCli(unittest.TestCase):
             with redirect_stdout(StringIO()):
                 cli_main(['gen', '--rods', '13', '--unique', '--no-unique'])
 
-    def _cli_require_unique(self, rods, flags):
-        """拦下 generate_nrod，只看 CLI 传出的三态值，不真的搜索。"""
+    def _cli_nrod_kwargs(self, rods, flags):
+        """拦下 generate_nrod，只看 CLI 传出的关键字参数，不真的搜索。"""
         from lubanlock import cli as cli_mod
         seen = {}
 
         def stub(n, **kw):
-            seen['require_unique'] = kw['require_unique']
+            seen.update(kw)
             raise ValueError('stub')
 
         orig = cli_mod.generate_nrod
@@ -242,12 +300,28 @@ class TestCli(unittest.TestCase):
         finally:
             cli_mod.generate_nrod = orig
         self.assertEqual(rc, 1)
-        return seen['require_unique']
+        return seen
 
     def test_cli_unique_flags_are_tristate(self):
-        self.assertIsNone(self._cli_require_unique(13, []))
-        self.assertIs(self._cli_require_unique(13, ['--unique']), True)
-        self.assertIs(self._cli_require_unique(8, ['--no-unique']), False)
+        kw = self._cli_nrod_kwargs(13, [])
+        self.assertIsNone(kw['require_unique'])
+        self.assertIsNone(kw['min_piece_cells'])
+        self.assertIs(self._cli_nrod_kwargs(13, ['--unique'])['require_unique'], True)
+        self.assertIs(self._cli_nrod_kwargs(8, ['--no-unique'])['require_unique'], False)
+
+    def test_cli_min_piece_cells_is_passed(self):
+        self.assertEqual(self._cli_nrod_kwargs(13, ['--min-piece-cells', '6'])
+                         ['min_piece_cells'], 6)
+        self.assertEqual(self._cli_nrod_kwargs(13, ['--min-piece-cells', '0'])
+                         ['min_piece_cells'], 0)
+
+    def test_library_rods_reject_min_piece_cells(self):
+        for flags in (['--family', 'burr6'], ['--rods', '6']):
+            buf = StringIO()
+            with redirect_stdout(buf):
+                rc = cli_main(['gen'] + flags + ['--min-piece-cells', '4'])
+            self.assertEqual(rc, 2, buf.getvalue())
+            self.assertIn('min-piece-cells', buf.getvalue())
 
     def test_unknown_route_reaches_generator_error(self):
         buf = StringIO()

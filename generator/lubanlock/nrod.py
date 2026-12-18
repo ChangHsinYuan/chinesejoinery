@@ -8,8 +8,9 @@
 - free（对应 8 杆路线 2「自由探索」）：随机盒子 + 三方向平衡杆数分配 + 随机
   错位摆放的连通骨架，同样局部搜索。
 
-两路线解出的候选统一走严格复评：求解器（keyed、level≥1、唯一装配）→ 完整拆解
-（反复 solve_level 直到全部取出）→ 可打印性网格 → 标准 puzzle.json。
+两路线解出的候选统一走严格复评：单件最少格数门槛 → 求解器（keyed、level≥1、
+唯一装配）→ 完整拆解（反复 solve_level 直到全部取出）→ 可打印性网格 → 标准
+puzzle.json。
 """
 import random
 import time
@@ -51,6 +52,10 @@ _STRICT_MAX_DEPTH = 10
 # 唯一装配的精确覆盖成本随杆数暴涨（实测：12 杆单候选 8–48 秒，13 杆整把 115–141 秒，
 # 14 杆 seed 0 在 300 秒内穷不尽），所以 13 杆起默认不要求，由调用方显式 --unique 打开。
 _UNIQUE_MAX_RODS = 12
+# 局部搜索把争议格抢来抢去，杆能被削到只剩 1 格（实测 13 杆 seed 0、12 杆 seed 1 各有一件
+# 就是一个 9.7 mm 立方）。六面确实都被别人挡着、锁得住，但手指捏不住，也不配叫「一根杆」。
+# 门槛按格数算，4 = 一整个 2×2 断面；传 0 关闭。
+_MIN_PIECE_CELLS = 4
 _STRICT_MAX_STATES = 200_000
 
 
@@ -693,16 +698,22 @@ def _full_disassembly_plan(pieces, max_depth=20, max_states=200_000, deadline=No
 
 
 def _strict_eval(pieces, *, require_unique, max_bridge_cm2, min_bed_cm2=0.0,
-                 unit=10.0, clearance=0.15, deadline=None):
+                 unit=10.0, clearance=0.15, min_piece_cells=0, deadline=None):
     """严格复评：求解器 + 唯一装配 + 完整拆解 + 可打印性网格。
 
     返回 (result | None, reject_reason, metrics)，result = (pcs, metrics, plan, reports)。
     deadline 到点一律记 'deadline' 并放弃这个候选：唯一装配的精确覆盖在 DFS 里查表，
     拆解计划每解一步查一次，其余阶段之间查一次，避免一个候选把 --time-limit 拖几十倍。
+    min_piece_cells：单件最少格数，先于其他检查判（实测 13 杆 seed 0 有件被削到只剩 1 格，
+    一个 9.7 mm 立方——六面都有人挡着所以锁得住，但手指捏不住）；传 0 关闭。
     """
     pcs = [sorted(p) for p in pieces]
     if deadline is not None and deadline - time.time() < 1.0:
         return None, 'deadline', {}
+    if min_piece_cells:
+        n_min = min(len(p) for p in pcs)
+        if n_min < min_piece_cells:
+            return None, 'tiny_piece', {'min_cells': n_min}
     try:
         ok, metrics = G.evaluate_pieces(
             pcs, mode='keyed', min_level=1, require_unique=require_unique,
@@ -878,9 +889,9 @@ def _finalize(pieces, skel, plan, metrics, reports, *, seed, rods, route_used, s
 
 
 def generate_nrod(rods, *, seed=0, route='auto', time_limit=60.0,
-                  require_unique=None, printable=True, unit=10.0,
-                  clearance=0.15, max_bridge_cm2=None, min_bed_cm2=0.0,
-                  name=None, verbose=False):
+                  require_unique=None, min_piece_cells=None, printable=True,
+                  unit=10.0, clearance=0.15, max_bridge_cm2=None,
+                  min_bed_cm2=0.0, name=None, verbose=False):
     """生成 N 杆鲁班锁 puzzle.json。
 
     已知杆数（6/9/10/11）直接调用 generate_puzzle；其余杆数按 route 走
@@ -888,10 +899,18 @@ def generate_nrod(rods, *, seed=0, route='auto', time_limit=60.0,
     max_bridge_cm2=None 时不按桥接拒收，最终把实际最大桥接记为阈值。
     require_unique=None 时按杆数自动：≤12 杆要求唯一装配，≥13 杆不要求
     （实际生效值写进 provenance.generation.require_unique）。
+    min_piece_cells=None 时取默认门槛 _MIN_PIECE_CELLS（4 格 = 一整个 2×2 断面），
+    小于门槛的候选在复评开头就以 tiny_piece 拒收；传 0 关闭。
     返回 (puzzle, info)；预算用完仍无解时抛 RuntimeError。
     """
     if isinstance(rods, bool) or not isinstance(rods, int):
         raise ValueError(f'rods must be an integer, got {rods!r}')
+    if min_piece_cells is not None:
+        if isinstance(min_piece_cells, bool) or not isinstance(min_piece_cells, int):
+            raise ValueError(f'min_piece_cells must be an integer or None, '
+                             f'got {min_piece_cells!r}')
+        if min_piece_cells < 0:
+            raise ValueError('min_piece_cells must be >= 0')
     if require_unique is None:
         require_unique = rods <= _UNIQUE_MAX_RODS
     if route not in ROUTES:
@@ -901,6 +920,10 @@ def generate_nrod(rods, *, seed=0, route='auto', time_limit=60.0,
             raise ValueError(
                 f'{rods} rods is a built-in family (direct dispatch); '
                 'route only applies to other rod counts')
+        if min_piece_cells is not None:
+            raise ValueError(
+                f'{rods} rods is a built-in family (direct dispatch); '
+                'min_piece_cells only applies to other rod counts')
         return generate_puzzle(
             seed=seed, family=KNOWN_RODS[rods], require_unique=require_unique,
             printable=printable, unit=unit, clearance=clearance,
@@ -917,10 +940,11 @@ def generate_nrod(rods, *, seed=0, route='auto', time_limit=60.0,
     deadline = t0 + time_limit
     rng = random.Random(seed)
     stats = _Stats()
+    cells_floor = _MIN_PIECE_CELLS if min_piece_cells is None else min_piece_cells
     strict_cfg = {'require_unique': bool(require_unique),
                   'max_bridge_cm2': max_bridge_cm2,
                   'min_bed_cm2': min_bed_cm2, 'unit': unit,
-                  'clearance': clearance}
+                  'clearance': clearance, 'min_piece_cells': cells_floor}
     hit = None
     if route == 'structured':
         hit = _search_structured(rods, rng, stats, deadline, strict_cfg,
@@ -950,6 +974,7 @@ def generate_nrod(rods, *, seed=0, route='auto', time_limit=60.0,
         'completion': 'local_search',
         'pre_moves': 0,
         'require_unique': bool(require_unique),
+        'min_piece_cells': cells_floor,
         'route': hit['route'],
         'dims': list(sk.dims),
         'slots': [list(s) for s in sk.slots],

@@ -94,6 +94,7 @@
       "completion": "local_search",
       "pre_moves": 0,
       "require_unique": false,
+      "min_piece_cells": 4,
       "route": "structured",
       "dims": [
         5,
@@ -190,11 +191,12 @@
         "evaluated": 12
       },
       "rejected": {
-        "not_disassemblable": 11
+        "tiny_piece": 3,
+        "not_disassemblable": 8
       },
       "layouts": 2,
       "skeletons": 0,
-      "time_s": 14.76
+      "time_s": 13.62
     },
     "printability": {
       "p06d7e6d9": {
