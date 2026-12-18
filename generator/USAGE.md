@@ -119,6 +119,8 @@ D:\miniconda\python.exe -m lubanlock gen --rods 8 --seed 0 --route free --out ou
 
 表里 12 杆 seed 0 与 13 杆 seed 2 这两把已经导出完整产物在 `examples\generated_burr12_seed0\`、`examples\generated_burr13_seed2\`（各含分件 STL + 整锁 `assembled.stl` + 3mf + `assembly.gif` + 5 张预览），复现命令：
 
+> 命名坑：分件 STL 的 `stepN_<id>.stl` 里那个 N 是**按 id 升序的件序号**（`report.json` 的 `step` 字段同值），不是「拆解第 N 步」。拆解顺序看 `solution.escape_orders.example`，或直接看 `assembly.gif` 的字幕（GIF 放的是拼装，顺序正好是拆解的倒序）。
+
 ```powershell
 D:\miniconda\python.exe -m lubanlock gen --rods 12 --seed 0 --no-unique --time-limit 240 --out examples\generated_burr12_seed0\puzzle.json
 D:\miniconda\envs\rc-py312\python.exe -m lubanlock export examples\generated_burr12_seed0\puzzle.json --outdir examples\generated_burr12_seed0 --all
