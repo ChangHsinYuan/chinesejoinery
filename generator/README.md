@@ -18,7 +18,7 @@
 | 13 | **4/4 seed 命中，16.9–41.3 秒** | 6×6×6 / split 5+4+4，最小件 4–7 格；seed 2 那把已入库 `examples/generated_burr13_seed2/`。手动 `--unique` 加回唯一装配也能命中，只是慢（门槛之前实测：seed 0 115 秒、seed 1 140.9 秒，且 seed 0 零件集合与关唯一性时逐字段相同） |
 | 14 / 15 | 14 杆 **4/4 命中**（7.4–29.5 秒）、15 杆 **3/4 命中**（27.5–92.1 秒，seed 2 放宽到 120 秒仍未命中） | 全部落在 6×6×6 盒；14 杆最小件 5–9 格、15 杆 4–8 格（seed 2 那 502 个计划里 27 个是被门槛先刷掉的碎件）；`--unique` 那档（门槛之前实测）14 杆 seed 1 73.2 秒命中、seed 0 300 秒未命中 |
 
-瓶颈是「完整拆解」这一关，不是骨架数量（13 杆单个盒型就有 31832 个干净骨架）：13 杆 seed 0 前 4 个骨架复评的 38 个候选，拆解深度直方图是 `{1: 26, 2: 10, 3: 1, 4: 1}`——四分之三候选抽出第一根就全死。搜索侧**命中即停**已经做在三层（`_probe_terms` 返回第一个通过严格复评的候选；`_search_structured` / `_search_free` 首个命中即返回；structured 命中后不再跑 free），所以放宽预算立刻见效；也因为卡点是拆解而非唯一性，13 杆起把「要求唯一装配」改成默认关闭（`_UNIQUE_MAX_RODS = 12`，`--unique` 可强制打开）。复评最前面还有一道**最小格数门槛**（`_MIN_PIECE_CELLS = 4`，`--min-piece-cells 0` 关闭）：局部搜索会把杆削到只剩 1 格（一个 9.7 mm 立方，六面都有人挡着所以真锁得住，但手指捏不住），加了门槛后 12 / 13 / 14 / 15 杆的命中率一档没掉，只是个别 seed 要多种几个骨架（13 杆 seed 0 32.3 → 41.3 秒、15 杆 seed 3 47.9 → 92.1 秒）。要让 15 杆以上变稳定，得把「完整拆解」从后置过滤挪进局部搜索的目标函数（与 proper / level≥2 是同一件事）。
+瓶颈是「完整拆解」这一关，不是骨架数量（13 杆单个盒型就有 31832 个干净骨架）：13 杆 seed 0 前 4 个骨架复评的 38 个候选，拆解深度直方图是 `{1: 26, 2: 10, 3: 1, 4: 1}`——四分之三候选抽出第一根就全死。搜索侧**命中即停**已经做在三层（`_probe_terms` 返回第一个通过严格复评的候选；`_search_structured` / `_search_free` 首个命中即返回；structured 命中后不再跑 free），所以放宽预算立刻见效；也因为卡点是拆解而非唯一性，13 杆起把「要求唯一装配」改成默认关闭（`_UNIQUE_MAX_RODS = 12`，`--unique` 可强制打开）。复评最前面还有一道**最小格数门槛**（`_MIN_PIECE_CELLS = 4`，`--min-piece-cells 0` 关闭）：局部搜索会把杆削到只剩 1 格（一个 9.7 mm 立方，六面都有人挡着所以真锁得住，但手指捏不住；这颗孤零零的体素已入库为反例 `examples/generated_burr13_1cell_seed0/`），加了门槛后 12 / 13 / 14 / 15 杆的命中率一档没掉，只是个别 seed 要多种几个骨架（13 杆 seed 0 32.3 → 41.3 秒、15 杆 seed 3 47.9 → 92.1 秒）。要让 15 杆以上变稳定，得把「完整拆解」从后置过滤挪进局部搜索的目标函数（与 proper / level≥2 是同一件事）。
 
 还做不到的三件事：proper / level≥2（8 杆上探到 3 个第一滑合法的 proper 候选，全部拆到一半卡死）、非 2×2 截面与变截面零件、需要旋转才能拆的锁（规则只做轴对齐平移）。完整数据与原因见 [DESIGN.md](DESIGN.md) 第三节。
 
@@ -230,6 +230,30 @@
 
 其余预览见 `examples/generated_burr13_seed2/preview/`：`02_assembled_view2.png`、`05_gif_frames.png`。
 
+### 十三杆 · 1 格碎件反例（`examples/generated_burr13_1cell_seed0/`）
+
+上面那道最小格数门槛为什么存在，这一把就是答案——它是**关掉门槛**跑出来的同一颗种子（`python -m lubanlock gen --rods 13 --seed 0 --min-piece-cells 0 --time-limit 180`，29.4 秒命中；门槛打开后这个 seed 要多刷几个骨架、41.3 秒才命中）。用现在的代码重跑一遍，13 件的 id、格数、网格与入库这份逐字段一致，只有 `time_s` 差 0.3 秒：6×6×6 盒、x/y/z 各 5/4/4 根（split 5+4+4）、并集 160 格 / 112 争议格 / 密度 0.741（160 = 13 件格数之和，实心无空腔）；按文件编号顺序（id 升序，即 `step1_*.stl` … `step13_*.stl`，**不是**拆解顺序）7 / 15 / 14 / 13 / 16 / 18 / 14 / **1** / 15 / 12 / 12 / 15 / 8 格。
+
+第 8 件 `paa9c9e43` 就是一个孤零零的体素：**9.7 × 9.7 × 9.7 mm、0.91 cm³、12 个三角、床面 0.94 cm²、桥接 0.00**，落在全局格 (2,2,3)。它确实锁得住——六个方向可滑距离全是 0，阻挡它的是 4 个不同邻居（−x `p0c5763b7`；+x / −y `pe2946e35`；+y / −z `p4284ed25`；+z `pad2c8a24`）。`provenance.plan_moves` 记录的拆解计划里它第 9 个宏步沿 +x 抽出（把件按 id 升序重新喂给求解器会刷出另一份等价计划，那里它第 6 步沿 −x 走——完整拆解计划不唯一，「六面滑动距离全 0」才是它锁得住的判据）。但 9.7 mm 的立方手指捏不住、上机也是最先掉的那一颗，所以现在的默认门槛把它判成 `tiny_piece` 直接拒收。其余指标与正例同级：key = `pabe7f274`（15 格）沿 −x 脱出，level = 1、n_optimal = 1；完整拆解 14 个宏步（13 件 + 1 个滑回步，`pad2c8a24` 先沿 −z 平移 1 格再沿 −y 抽出），因此 `escape_orders` 是 0 序列 / 0 零件顺序——含滑步的锁没有「每步一件直接抽出」的纯顺序解。搜索侧 113 个计划、39 个补全成功并复评、拒收 38 个 `not_disassemblable`（门槛关闭，所以 `tiny_piece` 为 0）；未要求唯一装配（13 杆起默认）。最大桥接 2.94 cm²（`pad2c8a24`），`verify --max-bridge-cm2 2.94` 7 项全 PASS；整锁 `assembled.stl` 59.7 mm 立方 / 4068 三角。
+
+> 关于动画：所有示例的 `assembly.gif` 都用 painter's algorithm（按三角形重心深度排序，**没有深度缓冲**）绘制，件数一多就会把前后关系画反——这把 13 杆的末帧实测约 13.8% 像素遮挡错误，看着像零件互相穿过。**几何本身没有干涉**（每步的移动扫掠体与其他件求交，14 步全部净空、终态 0 重叠），错的只是画面遮挡；改成 z-buffer 可修，代价是每条 GIF 从约 62 秒涨到约 132 秒。STL / 3mf 不受影响。
+
+![1 格反例装配态（彩色 13 件）](examples/generated_burr13_1cell_seed0/preview/01_assembled_colored.png)
+
+零件一览（第 8 件 `paa9c9e43` 就是那颗 9.7 mm 立方，其余 12 件 39.7–59.7 mm 长杆，桥接 0–2.94 cm²）：
+
+![1 格反例零件一览](examples/generated_burr13_1cell_seed0/preview/03_parts_overview.png)
+
+拼装 14 步（由拆解计划倒序：`p4284ed25` → `pad2c8a24` → 滑回 1 格 → `p0c5763b7` → `p804abf86` → **`paa9c9e43`（1 格）** → `pe2946e35` → `pa9f6547f` → `p422c3082` → `p5a785453` → `pedba509d` → `pa949cf9c` → `pfcf35117` → key `pabe7f274`）：
+
+![1 格反例拼装步骤](examples/generated_burr13_1cell_seed0/preview/04_assembly_steps.png)
+
+拼装动画（136 帧，`assembly.gif`）：
+
+![1 格反例拼装动画](examples/generated_burr13_1cell_seed0/assembly.gif)
+
+其余预览见 `examples/generated_burr13_1cell_seed0/preview/`：`02_assembled_view2.png`、`05_gif_frames.png`。
+
 ## 目标
 
 输入约束（零件族、数量、包围盒、对称性、难度/互锁要求、可打印性），输出一个互锁体素拼装谜题：
@@ -429,7 +453,7 @@ python -u scripts/export_best8.py free 21 1 examples/generated_burr8_route2_seed
 - [x] M2.7：八杆锁两条路线（脚本 `scripts/probe_8rod*.py`、`ls_8rod.py`、`ls_terms.py`、`ls_batch.py`、`free_8rod.py`、`eval_results.py`、`eval_free.py`、`export_best8.py`）：路线 1 2+3+3 对称骨架局部搜索（30 布局 / 137 候选 / 117 唯一 / 21 完整拆解），路线 2 100 随机骨架自由探索（44 keyed 命中 / 43 唯一 / 6 完整拆解）；完整拆解校验 `disasm_full`；示例 `examples/generated_burr8_route1_seed0/`、`examples/generated_burr8_route2_seed0/`（各 8 STL + 整锁 `assembled.stl` + 3mf + gif + preview，verify 7/7，桥接阈值 1.0 / 1.03 cm²）；`lubanlock` 核心未改（`GENERATOR_VERSION` 仍 0.4）
 - [x] M2.8（v0.5）：通用 N 杆 `lubanlock/nrod.py`——`gen --rods N [--route structured/free/auto] [--time-limit] [--verbose] [--max-bridge-cm2]`，库内杆数（6/9/10/11）直接分发，其余杆数现编骨架走八杆两条路线；固定 keyed + level≥1 + 完整拆解门槛；`solve_assemblies` 位掩码增量 DFS 重写（canonical 去重进搜索、`limit` 真提前停止、新增 `deadline` / `EnumerationTimeout`），示例方案多重集与旧实现一致、快 4–6 倍；`evaluate_pieces` 增加 `deadline`；CLI `--family` / `--rods` 互斥并拒绝通用路线不支持的开关（退出码 2）；测试 `tests/test_nrod.py`（16 个，含逐字节复现）+ `test_assembler.py` 的 deadline 用例，全量 109 tests；内置家族含唯一装配的耗时随装配器重写下降（burr9 88.7→15.4 s、burr11 `random` 57.5→17.5 s、burr11 `search` 由 8 分钟未完成→175.7 s 完成）；示例 `examples/generated_burr12_seed0/`（`gen --rods 12`，12 件 5×5×5、完整拆解 12 步）、`examples/generated_burr13_seed2/`（`gen --rods 13 --no-unique`，20.7 秒命中，13 件 6×6×6、完整拆解 13 步全为直抽）；13 / 14 / 15 杆命中率扫描（`--no-unique --time-limit 120`：4/4、4/4、3/4）；`GENERATOR_VERSION` 0.4→0.5
 - [x] M2.9：唯一装配改成**按杆数自动**——`nrod._UNIQUE_MAX_RODS = 12`，`generate_nrod(require_unique=None)` 时 ≤12 杆要求、≥13 杆不要求（依据：13 杆加 `--unique` 跑出的零件与 id 同默认完全相同，只是 115 秒 vs 28.8 秒）；CLI `--unique` / `--no-unique` 互斥，完成时打印「唯一装配：已要求 / 未要求」，生效值写进 `provenance.generation.require_unique`；`tests/test_nrod.py` 增至 21 个（默认随杆数、显式覆盖、CLI 三态与互斥），全量 114 tests；`examples/generated_burr12_seed0/`、`examples/generated_burr13_seed2/` 的 `puzzle.json` 按新代码重跑重导（零件 / 网格 / GIF 帧不变）
-- [x] M2.10：严格复评加了**单件最少格数门槛**——`_strict_eval` 第一件事就是数每件几格，低于 `min_piece_cells`（默认 `_MIN_PIECE_CELLS = 4` = 一整个 2×2 断面）记 `tiny_piece` 拒收；动机是实测 12 杆 seed 1 / 13 杆 seed 0 各有一件被局部搜索削成 9.7 mm 立方（量过：六面滑动距离全 0、6 个方向由 4 个不同邻居挡着，确实锁得住，但手指捏不住）。CLI `--min-piece-cells N`（`0` 关闭，内置杆数 / `--family` 给了就退出码 2），生效值写进 `provenance.generation.min_piece_cells`，完成时打印「最小零件：X 格（门槛 4 格，--min-piece-cells 0 关闭）」；`generate_nrod(min_piece_cells=None)` 取默认。实测代价（seed 0–3，120 秒预算）：4/5/7/8 杆 16/16、12 杆 `--no-unique` 4/4、13 杆 4/4、14 杆 4/4、15 杆 3/4 —— 命中率与门槛前完全一致，只有个别 seed 变慢（13 杆 seed 0 32.3→41.3 秒、15 杆 seed 3 47.9→92.1 秒），所有 seed 的最小件从 1–9 格抬到 4–9 格；两个入库示例重跑后零件 / id / 网格逐字段不变（`rejected` 里分出 3 与 2 个 `tiny_piece`），`verify` 仍 7 项全 PASS；`tests/test_nrod.py` 21→29 个，全量 122 tests（skipped=1）
+- [x] M2.10：严格复评加了**单件最少格数门槛**——`_strict_eval` 第一件事就是数每件几格，低于 `min_piece_cells`（默认 `_MIN_PIECE_CELLS = 4` = 一整个 2×2 断面）记 `tiny_piece` 拒收；动机是实测 12 杆 seed 1 / 13 杆 seed 0 各有一件被局部搜索削成 9.7 mm 立方（量过：六面滑动距离全 0、6 个方向由 4 个不同邻居挡着，确实锁得住，但手指捏不住）。CLI `--min-piece-cells N`（`0` 关闭，内置杆数 / `--family` 给了就退出码 2），生效值写进 `provenance.generation.min_piece_cells`，完成时打印「最小零件：X 格（门槛 4 格，--min-piece-cells 0 关闭）」；`generate_nrod(min_piece_cells=None)` 取默认。实测代价（seed 0–3，120 秒预算）：4/5/7/8 杆 16/16、12 杆 `--no-unique` 4/4、13 杆 4/4、14 杆 4/4、15 杆 3/4 —— 命中率与门槛前完全一致，只有个别 seed 变慢（13 杆 seed 0 32.3→41.3 秒、15 杆 seed 3 47.9→92.1 秒），所有 seed 的最小件从 1–9 格抬到 4–9 格；两个入库示例重跑后零件 / id / 网格逐字段不变（`rejected` 里分出 3 与 2 个 `tiny_piece`），`verify` 仍 7 项全 PASS；`tests/test_nrod.py` 21→29 个，全量 122 tests（skipped=1）；被门槛刷掉的那颗 1 格体素作为反例入库 `examples/generated_burr13_1cell_seed0/`（`--min-piece-cells 0` 重跑，13 件 id / 格数 / 网格逐字段一致，verify 7/7）
 - [ ] 开源仓库包装（README、许可证、测试）
 ## 待定
 

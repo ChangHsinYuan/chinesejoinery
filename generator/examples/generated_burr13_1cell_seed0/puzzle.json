@@ -1,0 +1,1544 @@
+{
+  "schema_version": "0.1",
+  "id": "gen-burr13-seed0",
+  "name": "13-rod generated lock (structured, seed 0)",
+  "provenance": {
+    "kind": "generated",
+    "seed": 0,
+    "generator": "lubanlock",
+    "generator_version": "0.5",
+    "family": "burr13",
+    "skeleton": "burr13",
+    "mode": "keyed",
+    "min_level": 1,
+    "planner": "local_search",
+    "completion": "local_search",
+    "plan_moves": [
+      {
+        "piece": "pabe7f274",
+        "direction": "-x",
+        "steps": "escape"
+      },
+      {
+        "piece": "pfcf35117",
+        "direction": "+z",
+        "steps": "escape"
+      },
+      {
+        "piece": "pa949cf9c",
+        "direction": "-x",
+        "steps": "escape"
+      },
+      {
+        "piece": "pedba509d",
+        "direction": "-z",
+        "steps": "escape"
+      },
+      {
+        "piece": "p5a785453",
+        "direction": "+y",
+        "steps": "escape"
+      },
+      {
+        "piece": "p422c3082",
+        "direction": "+x",
+        "steps": "escape"
+      },
+      {
+        "piece": "pa9f6547f",
+        "direction": "-y",
+        "steps": "escape"
+      },
+      {
+        "piece": "pe2946e35",
+        "direction": "+x",
+        "steps": "escape"
+      },
+      {
+        "piece": "paa9c9e43",
+        "direction": "+x",
+        "steps": "escape"
+      },
+      {
+        "piece": "p804abf86",
+        "direction": "-x",
+        "steps": "escape"
+      },
+      {
+        "piece": "p0c5763b7",
+        "direction": "-x",
+        "steps": "escape"
+      },
+      {
+        "piece": "pad2c8a24",
+        "direction": "-z",
+        "steps": 1
+      },
+      {
+        "piece": "pad2c8a24",
+        "direction": "-y",
+        "steps": "escape"
+      },
+      {
+        "piece": "p4284ed25",
+        "direction": "+x",
+        "steps": "escape"
+      }
+    ],
+    "piece_von_kanel": {
+      "p0c5763b7": null,
+      "p422c3082": null,
+      "p4284ed25": null,
+      "p5a785453": null,
+      "p804abf86": null,
+      "pa949cf9c": null,
+      "pa9f6547f": null,
+      "paa9c9e43": null,
+      "pabe7f274": null,
+      "pad2c8a24": null,
+      "pe2946e35": null,
+      "pedba509d": null,
+      "pfcf35117": null
+    },
+    "generation": {
+      "planner": "local_search",
+      "completion": "local_search",
+      "pre_moves": 0,
+      "require_unique": false,
+      "min_piece_cells": 0,
+      "route": "structured",
+      "dims": [
+        6,
+        6,
+        6
+      ],
+      "slots": [
+        [
+          0,
+          2,
+          2
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          0,
+          2,
+          4
+        ],
+        [
+          0,
+          4,
+          2
+        ],
+        [
+          1,
+          4,
+          2
+        ],
+        [
+          2,
+          4,
+          2
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          4
+        ],
+        [
+          1,
+          2,
+          2
+        ],
+        [
+          2,
+          2,
+          2
+        ],
+        [
+          1,
+          0,
+          2
+        ],
+        [
+          2,
+          0,
+          2
+        ]
+      ],
+      "split": [
+        5,
+        4,
+        4
+      ],
+      "union": 160,
+      "contested": 112,
+      "sizes": [
+        1,
+        7,
+        8,
+        12,
+        12,
+        13,
+        14,
+        14,
+        15,
+        15,
+        15,
+        16,
+        18
+      ],
+      "total": {
+        "plans": 113,
+        "feasible_plans": 39,
+        "completions": 39,
+        "evaluated": 39
+      },
+      "rejected": {
+        "not_disassemblable": 38
+      },
+      "layouts": 4,
+      "skeletons": 0,
+      "time_s": 29.7
+    },
+    "printability": {
+      "p0c5763b7": {
+        "voxels": 7,
+        "size_mm": [
+          39.7,
+          19.7,
+          19.7
+        ],
+        "tris": 156,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 6.56,
+        "bed_contact_cm2": 3.851,
+        "bridge_cm2": 1.94,
+        "long_axis": "z",
+        "roll_deg": 0
+      },
+      "p422c3082": {
+        "voxels": 15,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 384,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 14.17,
+        "bed_contact_cm2": 8.731,
+        "bridge_cm2": 0.97,
+        "long_axis": "y",
+        "roll_deg": 90
+      },
+      "p4284ed25": {
+        "voxels": 14,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 360,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 13.23,
+        "bed_contact_cm2": 7.762,
+        "bridge_cm2": 1.969,
+        "long_axis": "z",
+        "roll_deg": 90
+      },
+      "p5a785453": {
+        "voxels": 13,
+        "size_mm": [
+          49.7,
+          19.7,
+          19.7
+        ],
+        "tris": 360,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 12.35,
+        "bed_contact_cm2": 7.821,
+        "bridge_cm2": 0.97,
+        "long_axis": "x",
+        "roll_deg": 270
+      },
+      "p804abf86": {
+        "voxels": 16,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 432,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 15.17,
+        "bed_contact_cm2": 8.791,
+        "bridge_cm2": 2.91,
+        "long_axis": "y",
+        "roll_deg": 270
+      },
+      "pa949cf9c": {
+        "voxels": 18,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 480,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 17.17,
+        "bed_contact_cm2": 9.761,
+        "bridge_cm2": 0.97,
+        "long_axis": "y",
+        "roll_deg": 0
+      },
+      "pa9f6547f": {
+        "voxels": 14,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 360,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 13.23,
+        "bed_contact_cm2": 8.731,
+        "bridge_cm2": 0.0,
+        "long_axis": "z",
+        "roll_deg": 180
+      },
+      "paa9c9e43": {
+        "voxels": 1,
+        "size_mm": [
+          9.7,
+          9.7,
+          9.7
+        ],
+        "tris": 12,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 0.91,
+        "bed_contact_cm2": 0.941,
+        "bridge_cm2": 0.0,
+        "long_axis": "x",
+        "roll_deg": 270
+      },
+      "pabe7f274": {
+        "voxels": 15,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 360,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 14.23,
+        "bed_contact_cm2": 9.701,
+        "bridge_cm2": 0.0,
+        "long_axis": "z",
+        "roll_deg": 180
+      },
+      "pad2c8a24": {
+        "voxels": 12,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 276,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 11.26,
+        "bed_contact_cm2": 5.762,
+        "bridge_cm2": 2.939,
+        "long_axis": "x",
+        "roll_deg": 0
+      },
+      "pe2946e35": {
+        "voxels": 12,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 288,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 11.29,
+        "bed_contact_cm2": 8.701,
+        "bridge_cm2": 0.97,
+        "long_axis": "y",
+        "roll_deg": 90
+      },
+      "pedba509d": {
+        "voxels": 15,
+        "size_mm": [
+          49.7,
+          19.7,
+          19.7
+        ],
+        "tris": 408,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 14.23,
+        "bed_contact_cm2": 8.791,
+        "bridge_cm2": 0.97,
+        "long_axis": "x",
+        "roll_deg": 0
+      },
+      "pfcf35117": {
+        "voxels": 8,
+        "size_mm": [
+          39.7,
+          19.7,
+          19.7
+        ],
+        "tris": 192,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 7.53,
+        "bed_contact_cm2": 5.791,
+        "bridge_cm2": 0.0,
+        "long_axis": "x",
+        "roll_deg": 180
+      }
+    },
+    "print": {
+      "unit_mm": 10.0,
+      "clearance_mm": 0.15,
+      "max_bridge_cm2": 2.939
+    },
+    "route": "structured",
+    "dims": [
+      6,
+      6,
+      6
+    ],
+    "slots": [
+      [
+        0,
+        2,
+        2
+      ],
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        3,
+        0
+      ],
+      [
+        0,
+        2,
+        4
+      ],
+      [
+        0,
+        4,
+        2
+      ],
+      [
+        1,
+        4,
+        2
+      ],
+      [
+        2,
+        4,
+        2
+      ],
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        2,
+        0,
+        4
+      ],
+      [
+        1,
+        2,
+        2
+      ],
+      [
+        2,
+        2,
+        2
+      ],
+      [
+        1,
+        0,
+        2
+      ],
+      [
+        2,
+        0,
+        2
+      ]
+    ],
+    "split": [
+      5,
+      4,
+      4
+    ],
+    "union": 160,
+    "contested": 112,
+    "disassembly_moves": 14
+  },
+  "box": {
+    "dims": [
+      6,
+      6,
+      6
+    ]
+  },
+  "pieces": [
+    {
+      "id": "p0c5763b7",
+      "cells": [
+        [
+          0,
+          0,
+          3
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          3
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "p422c3082",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          0,
+          4,
+          0
+        ],
+        [
+          0,
+          5,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          2,
+          1
+        ],
+        [
+          1,
+          3,
+          0
+        ],
+        [
+          1,
+          4,
+          0
+        ],
+        [
+          1,
+          4,
+          1
+        ],
+        [
+          1,
+          5,
+          0
+        ],
+        [
+          1,
+          5,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "p4284ed25",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          0,
+          5
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          3
+        ],
+        [
+          0,
+          1,
+          4
+        ],
+        [
+          0,
+          1,
+          5
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          2
+        ],
+        [
+          1,
+          0,
+          5
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "p5a785453",
+      "cells": [
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          2,
+          1,
+          0
+        ],
+        [
+          2,
+          1,
+          1
+        ],
+        [
+          3,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0
+        ],
+        [
+          3,
+          1,
+          1
+        ],
+        [
+          4,
+          0,
+          0
+        ],
+        [
+          4,
+          1,
+          0
+        ],
+        [
+          4,
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "p804abf86",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          1
+        ],
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          0,
+          3,
+          1
+        ],
+        [
+          0,
+          4,
+          1
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          3,
+          0
+        ],
+        [
+          1,
+          4,
+          0
+        ],
+        [
+          1,
+          5,
+          0
+        ],
+        [
+          1,
+          5,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "pa949cf9c",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          1
+        ],
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          0,
+          3,
+          1
+        ],
+        [
+          0,
+          5,
+          1
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          2,
+          1
+        ],
+        [
+          1,
+          3,
+          0
+        ],
+        [
+          1,
+          4,
+          0
+        ],
+        [
+          1,
+          5,
+          0
+        ],
+        [
+          1,
+          5,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "pa9f6547f",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          3
+        ],
+        [
+          0,
+          0,
+          4
+        ],
+        [
+          0,
+          0,
+          5
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          3
+        ],
+        [
+          0,
+          1,
+          4
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          4
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          3
+        ]
+      ]
+    },
+    {
+      "id": "paa9c9e43",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "pabe7f274",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          0,
+          4
+        ],
+        [
+          0,
+          0,
+          5
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          3
+        ],
+        [
+          0,
+          1,
+          4
+        ],
+        [
+          0,
+          1,
+          5
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          4
+        ],
+        [
+          1,
+          0,
+          5
+        ],
+        [
+          1,
+          1,
+          4
+        ],
+        [
+          1,
+          1,
+          5
+        ]
+      ]
+    },
+    {
+      "id": "pad2c8a24",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          3,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0
+        ],
+        [
+          3,
+          1,
+          1
+        ],
+        [
+          4,
+          1,
+          1
+        ],
+        [
+          5,
+          0,
+          1
+        ],
+        [
+          5,
+          1,
+          0
+        ],
+        [
+          5,
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "pe2946e35",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          2,
+          1
+        ],
+        [
+          1,
+          3,
+          0
+        ],
+        [
+          1,
+          3,
+          1
+        ],
+        [
+          1,
+          4,
+          0
+        ],
+        [
+          1,
+          5,
+          0
+        ],
+        [
+          1,
+          5,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "pedba509d",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          2,
+          1,
+          0
+        ],
+        [
+          3,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0
+        ],
+        [
+          3,
+          1,
+          1
+        ],
+        [
+          4,
+          0,
+          0
+        ],
+        [
+          4,
+          0,
+          1
+        ],
+        [
+          4,
+          1,
+          0
+        ],
+        [
+          4,
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "pfcf35117",
+      "cells": [
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          3,
+          0,
+          1
+        ],
+        [
+          3,
+          1,
+          1
+        ]
+      ]
+    }
+  ],
+  "assembled": [
+    {
+      "piece": "p0c5763b7",
+      "rotation": "identity",
+      "translation": [
+        0,
+        2,
+        2
+      ]
+    },
+    {
+      "piece": "p422c3082",
+      "rotation": "identity",
+      "translation": [
+        4,
+        0,
+        2
+      ]
+    },
+    {
+      "piece": "p4284ed25",
+      "rotation": "identity",
+      "translation": [
+        2,
+        2,
+        0
+      ]
+    },
+    {
+      "piece": "p5a785453",
+      "rotation": "identity",
+      "translation": [
+        1,
+        3,
+        0
+      ]
+    },
+    {
+      "piece": "p804abf86",
+      "rotation": "identity",
+      "translation": [
+        0,
+        0,
+        2
+      ]
+    },
+    {
+      "piece": "pa949cf9c",
+      "rotation": "identity",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "piece": "pa9f6547f",
+      "rotation": "identity",
+      "translation": [
+        4,
+        2,
+        0
+      ]
+    },
+    {
+      "piece": "paa9c9e43",
+      "rotation": "identity",
+      "translation": [
+        2,
+        2,
+        3
+      ]
+    },
+    {
+      "piece": "pabe7f274",
+      "rotation": "identity",
+      "translation": [
+        0,
+        4,
+        0
+      ]
+    },
+    {
+      "piece": "pad2c8a24",
+      "rotation": "identity",
+      "translation": [
+        0,
+        2,
+        4
+      ]
+    },
+    {
+      "piece": "pe2946e35",
+      "rotation": "identity",
+      "translation": [
+        2,
+        0,
+        2
+      ]
+    },
+    {
+      "piece": "pedba509d",
+      "rotation": "identity",
+      "translation": [
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "piece": "pfcf35117",
+      "rotation": "identity",
+      "translation": [
+        1,
+        4,
+        2
+      ]
+    }
+  ],
+  "solution": {
+    "level": 1,
+    "n_optimal": 1,
+    "optimal_moves": [
+      {
+        "piece": "pabe7f274",
+        "direction": "-x",
+        "steps": null
+      }
+    ],
+    "escape_orders": {
+      "count": 0,
+      "piece_order_count": 0,
+      "example": null
+    }
+  },
+  "labels": {
+    "n_cells": 160,
+    "density": 0.740741,
+    "dof_assembled": {
+      "p0c5763b7": {},
+      "p422c3082": {},
+      "p4284ed25": {},
+      "p5a785453": {},
+      "p804abf86": {},
+      "pa949cf9c": {},
+      "pa9f6547f": {},
+      "paa9c9e43": {},
+      "pabe7f274": {
+        "-x": null
+      },
+      "pad2c8a24": {},
+      "pe2946e35": {},
+      "pedba509d": {},
+      "pfcf35117": {}
+    }
+  }
+}
