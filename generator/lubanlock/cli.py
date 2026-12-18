@@ -10,7 +10,14 @@ import argparse
 import os
 import time
 
-from .exporter import DEFAULT_TEMPLATE, export_3mf, export_gif, export_stl, _safe_name
+from .exporter import (
+    DEFAULT_TEMPLATE,
+    export_3mf,
+    export_assembled_stl,
+    export_gif,
+    export_stl,
+    _safe_name,
+)
 from .fastsolver import BitSolver
 from .generator import FAMILY_BURR6, FAMILY_BURR9, FAMILY_BURR10, FAMILY_BURR11, generate_puzzle
 from .pieces import is_connected
@@ -219,10 +226,11 @@ def cmd_verify(args):
 def cmd_export(args):
     puzzle = load_puzzle(args.puzzle)
     outdir = args.outdir
-    any_flag = args.stl or args.m3mf or args.gif or args.all
+    any_flag = args.stl or args.m3mf or args.gif or args.all or args.assembled
     do_stl = args.all or args.stl or not any_flag
     do_3mf = args.all or args.m3mf or not any_flag
     do_gif = args.all or args.gif
+    do_assembled = args.all or args.assembled
     base = os.path.splitext(_safe_name(str(puzzle.get('id', 'puzzle'))))[0]
     print(f'导出 {args.puzzle}（{puzzle.get("id")}）→ {outdir}')
     if do_stl:
@@ -234,6 +242,12 @@ def cmd_export(args):
             print(f'    {rec["step"]:<6} {rec["piece"]:<10} '
                   f'{rec["size_mm"][0]:.1f}×{rec["size_mm"][1]:.1f}×{rec["size_mm"][2]:.1f} mm  '
                   f'桥接 {rec["bridge_cm2"]:.2f} cm²  床面 {rec["bed_contact_cm2"]:.2f} cm²')
+    if do_assembled:
+        path = os.path.join(outdir, 'assembled.stl')
+        info = export_assembled_stl(puzzle, path, unit=args.unit, clearance=args.clearance)
+        sz = info['size_mm']
+        print(f'  整锁 STL：{path}（{info["n_pieces"]} 件 · '
+              f'{sz[0]:.1f}×{sz[1]:.1f}×{sz[2]:.1f} mm · 三角 {info["tris"]}）')
     if do_3mf:
         template_cfg = args.template
         if template_cfg is None:
@@ -325,9 +339,11 @@ def build_parser():
     e.add_argument('puzzle')
     e.add_argument('--outdir', default='export')
     e.add_argument('--stl', action='store_true', help='二进制 STL + report.json')
+    e.add_argument('--assembled', action='store_true',
+                   help='整锁装配态单文件 STL（assembled.stl，所有件合成一个网格）')
     e.add_argument('--3mf', dest='m3mf', action='store_true', help='Bambu Studio 3mf 工程')
     e.add_argument('--gif', action='store_true', help='拼装动画 GIF（需 numpy + Pillow）')
-    e.add_argument('--all', action='store_true', help='三种都导出')
+    e.add_argument('--all', action='store_true', help='全部导出')
     e.add_argument('--unit', type=float, default=10.0)
     e.add_argument('--clearance', type=float, default=0.15)
     e.add_argument('--prefix', default='step', help='STL 文件名前缀（step1_<id>.stl）')

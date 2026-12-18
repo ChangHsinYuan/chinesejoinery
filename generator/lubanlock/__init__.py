@@ -18,6 +18,7 @@ from .burrtools import (
 from .exporter import (
     DEFAULT_TEMPLATE,
     export_3mf,
+    export_assembled_stl,
     export_gif,
     export_stl,
     layout_positions,
@@ -127,6 +128,7 @@ __all__ = [
     'eroded_grid',
     'evaluate_pieces',
     'export_3mf',
+    'export_assembled_stl',
     'export_gif',
     'export_stl',
     'find_burrtxt',

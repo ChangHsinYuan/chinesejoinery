@@ -18,7 +18,7 @@ import lubanlock.generator as G  # noqa: E402
 from lubanlock.generator import RodSkeleton  # noqa: E402
 from lubanlock.solver import DIRECTIONS, solve_level  # noqa: E402
 from lubanlock.printability import piece_report  # noqa: E402
-from lubanlock.exporter import export_stl, export_3mf  # noqa: E402
+from lubanlock.exporter import export_stl, export_3mf, export_assembled_stl  # noqa: E402
 
 
 def full_disassembly_plan(pieces, max_depth=20):
@@ -181,6 +181,11 @@ def main():
     info3 = export_3mf(puzzle, path3, unit=10.0, clearance=0.15)
     print('3mf:', path3, 'pieces=', info3['n_pieces'],
           'settings=', info3['has_settings'], flush=True)
+    apath = os.path.join(outdir, 'assembled.stl')
+    ainfo = export_assembled_stl(puzzle, apath, unit=10.0, clearance=0.15)
+    print('assembled STL:', apath, 'pieces=', ainfo['n_pieces'],
+          'size_mm=', ainfo['size_mm'], 'tris=', ainfo['tris'],
+          'closed=', ainfo['closed'], 'oriented=', ainfo['oriented'], flush=True)
     try:
         from lubanlock.exporter import export_gif
         gpath = os.path.join(outdir, 'assembly.gif')

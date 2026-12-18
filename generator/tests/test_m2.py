@@ -19,6 +19,7 @@ from lubanlock import (
     count_assemblies,
     evaluate_pieces,
     export_3mf,
+    export_assembled_stl,
     export_gif,
     export_stl,
     generate_puzzle,
@@ -298,6 +299,29 @@ class TestExporter(unittest.TestCase):
                 self.assertAlmostEqual(st['volume'] / 1000.0, rec['volume_cm3'], delta=0.01)
                 self.assertIn(self.puzzle['id'].encode(), path.read_bytes()[:80])
 
+    def test_export_assembled_stl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'assembled.stl'
+            info = export_assembled_stl(self.puzzle, path)
+            self.assertEqual(info['n_pieces'], 6)
+            self.assertTrue(info['closed'] and info['oriented'])
+            self.assertEqual(info['size_mm'], [59.7, 59.7, 59.7])
+            tris = read_binary_stl(path)
+            self.assertEqual(len(tris), info['tris'])
+            st = mesh_stats(tris)
+            self.assertTrue(st['closed'] and st['oriented'])
+            self.assertAlmostEqual(st['volume'] / 1000.0, info['volume_cm3'], delta=0.01)
+            pieces = assembled_cells(self.puzzle)
+            self.assertEqual(info['tris'],
+                             sum(len(grid_to_tris(*eroded_grid(c))) for c in pieces))
+            xs = [p[0] for t in tris for p in t]
+            ys = [p[1] for t in tris for p in t]
+            zs = [p[2] for t in tris for p in t]
+            self.assertAlmostEqual(min(zs), 0.0, places=4)
+            self.assertAlmostEqual((min(xs) + max(xs)) / 2.0, 0.0, places=4)
+            self.assertAlmostEqual((min(ys) + max(ys)) / 2.0, 0.0, places=4)
+            self.assertIn(self.puzzle['id'].encode(), path.read_bytes()[:80])
+
     def test_export_3mf(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
@@ -426,10 +450,12 @@ class TestCLI(unittest.TestCase):
 
             exp = tmp / 'export'
             rc, s = _quiet(cli_main, ['export', str(out), '--outdir', str(exp),
-                                      '--stl', '--3mf', '--template', 'none'])
+                                      '--stl', '--assembled', '--3mf',
+                                      '--template', 'none'])
             self.assertEqual(rc, 0, s)
             self.assertTrue((exp / 'report.json').is_file())
-            self.assertEqual(len(list(exp.glob('*.stl'))), 6)
+            self.assertTrue((exp / 'assembled.stl').is_file())
+            self.assertEqual(len(list(exp.glob('*.stl'))), 7)
             self.assertTrue((exp / 'gen-burr6-seed0.3mf').is_file())
 
     def test_verify_detects_tamper(self):

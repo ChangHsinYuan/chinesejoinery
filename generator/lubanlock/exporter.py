@@ -17,6 +17,7 @@ import zipfile
 from .printability import (
     eroded_grid,
     grid_to_tris,
+    mesh_stats,
     piece_report,
     write_binary_stl,
 )
@@ -68,6 +69,40 @@ def export_stl(puzzle, outdir, *, unit=10.0, clearance=0.15, prefix='step'):
         json.dump(report, f, ensure_ascii=False, indent=2)
         f.write('\n')
     return {'dir': outdir, 'files': files, 'report_path': report_path, 'report': report}
+
+
+def export_assembled_stl(puzzle, path, *, unit=10.0, clearance=0.15):
+    """整锁装配态单文件 STL：所有零件按装配坐标拼在一起，整体 XY 居中、底面 z=0。
+
+    每件仍各自 0.15 mm 侵蚀（相邻件之间留 2*clearance 缝），所以网格由多个互不相交的
+    闭合壳组成；不转动、保持装配姿态（盒子轴对齐）。
+    返回 info dict：{'path', 'n_pieces', 'tris', 'size_mm', 'volume_cm3', 'closed', 'oriented'}。
+    """
+    pieces = assembled_cells(puzzle)
+    tris = []
+    for cells in pieces:
+        cuts, filled = eroded_grid(cells, unit, clearance)
+        tris.extend(grid_to_tris(cuts, filled))
+    xs = [p[0] for t in tris for p in t]
+    ys = [p[1] for t in tris for p in t]
+    zs = [p[2] for t in tris for p in t]
+    x0, x1, y0, y1, z0, z1 = min(xs), max(xs), min(ys), max(ys), min(zs), max(zs)
+    tx, ty, tz = -(x0 + x1) / 2.0, -(y0 + y1) / 2.0, -z0
+    tris = [[(p[0] + tx, p[1] + ty, p[2] + tz) for p in t] for t in tris]
+    st = mesh_stats(tris)
+    os.makedirs(os.path.dirname(os.path.abspath(path)) or '.', exist_ok=True)
+    write_binary_stl(
+        path, tris,
+        header=f'lubanlock assembled {puzzle.get("id", "puzzle")}'.encode())
+    return {
+        'path': path,
+        'n_pieces': len(pieces),
+        'tris': st['tris'],
+        'size_mm': [round(x1 - x0, 2), round(y1 - y0, 2), round(z1 - z0, 2)],
+        'volume_cm3': round(st['volume'] / 1000.0, 2),
+        'closed': st['closed'],
+        'oriented': st['oriented'],
+    }
 
 
 # --------------------------------------------------------------------- 3mf
