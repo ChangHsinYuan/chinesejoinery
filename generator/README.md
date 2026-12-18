@@ -48,6 +48,90 @@
 
 其余预览见 `examples/generated_burr9_seed0/preview/`：`02_assembled_view2.png`、`05_gif_frames.png`。
 
+### 十杆（`examples/generated_burr10_seed0/`）
+
+`--family burr10 --seed 0 --completion search --no-unique`（10×10×10 盒、10 根 2×2×10 杆 3+4+3 排布 = burr9 骨架多插 1 根平行 x 杆 `(0,7,4)`；10 件 30 / 27 / 40 / 36 / 26 / 27 / 36 / 31 / 33 / 26 格 = 312 格；装配态仅 key `p54b65df0` 可沿 ±z 脱出，level = 1，逃逸拆解 1363680 序列 / 1890 零件顺序，桥接全 0）。
+
+![十杆装配态（彩色 10 件）](examples/generated_burr10_seed0/preview/01_assembled_colored.png)
+
+零件一览（10 件打印姿态，99.7×19.7×19.7 mm，桥接 0）：
+
+![十杆零件一览](examples/generated_burr10_seed0/preview/03_parts_overview.png)
+
+拼装 10 步（由逃逸拆解倒序）：
+
+![十杆拼装步骤](examples/generated_burr10_seed0/preview/04_assembly_steps.png)
+
+拼装动画（101 帧，`assembly.gif`）：
+
+![十杆拼装动画](examples/generated_burr10_seed0/assembly.gif)
+
+其余预览见 `examples/generated_burr10_seed0/preview/`：`02_assembled_view2.png`、`05_gif_frames.png`。
+
+### 十一杆（`examples/generated_burr11_seed0/`）
+
+默认参数 `--family burr11 --seed 0`（10×10×10 盒、11 根 2×2×10 杆 4+4+3 排布 = burr10 骨架再加平行 x 杆 `(0,1,4)`；11 件：`p0d3959ca` 26 格、`p0e638baa`×3 30 格、`p54b65df0` 40 格 = key、`p895e594e` 28 格、`pa115b642`×2 22 格、`pb7183aaf`×3 36 格 = 336 格；唯一装配，生成 65.3 秒；装配态仅 key 可沿 ±y 脱出，level = 1，逃逸拆解 322560 序列 / 120 零件顺序，桥接全 0）。
+
+![十一杆装配态（彩色 11 件）](examples/generated_burr11_seed0/preview/01_assembled_colored.png)
+
+零件一览（11 件打印姿态，99.7×19.7×19.7 mm，桥接 0）：
+
+![十一杆零件一览](examples/generated_burr11_seed0/preview/03_parts_overview.png)
+
+拼装 11 步（由逃逸拆解倒序：pa115b642#2 → pa115b642 → p0d3959ca → p0e638baa#3 → p0e638baa#2 → p0e638baa → p895e594e → pb7183aaf#3 → pb7183aaf#2 → pb7183aaf → p54b65df0）：
+
+![十一杆拼装步骤](examples/generated_burr11_seed0/preview/04_assembly_steps.png)
+
+拼装动画（111 帧，`assembly.gif`）：
+
+![十一杆拼装动画](examples/generated_burr11_seed0/assembly.gif)
+
+其余预览见 `examples/generated_burr11_seed0/preview/`：`02_assembled_view2.png`、`05_gif_frames.png`。
+
+### 多件同移（六杆，`examples/generated_burr6_multi_seed0/`）
+
+`--family burr6 --seed 0 --completion search --multi`：拆解计划允许同方向多件同时平移（move 组）。6 件 `1` 24 格、`888` 16 格、`960` 15 格、`975` 17 格、`1008` 15 格、`1935` 17 格 = 104 格；装配态仅 `1` 可沿 ±x 脱出，level = 1；拆解计划 3 步：`1 +x 脱出` → `1008、1935、888 三件一起 -y 脱出` → `960 +z 脱出`（单件逃逸序列 = 0，动画和拼装步骤改由 `plan_moves` 倒序播放）。
+
+装配态（颜色 = 6 件）：
+
+![多件同移装配态（彩色 6 件）](examples/generated_burr6_multi_seed0/preview/01_assembled_colored.png)
+
+零件一览（6 件打印姿态，59.7×19.7×19.7 mm，桥接 0）：
+
+![多件同移零件一览](examples/generated_burr6_multi_seed0/preview/03_parts_overview.png)
+
+拼装步骤（由拆解计划倒序：起始 975 先就位 → 第1步 放入 960 → 第2步 同时放入 1008、1935、888（3 件一起滑入）→ 第3步 放入 1）：
+
+![多件同移拼装步骤](examples/generated_burr6_multi_seed0/preview/04_assembly_steps.png)
+
+拼装动画（31 帧，`assembly.gif`，第 2 步三件同时滑入）：
+
+![多件同移拼装动画](examples/generated_burr6_multi_seed0/assembly.gif)
+
+其余预览见 `examples/generated_burr6_multi_seed0/preview/`：`02_assembled_view2.png`、`05_gif_frames.png`。
+
+### 空争议格（六杆，`examples/generated_burr6_empty_seed0/`）
+
+`--family burr6 --seed 0 --allow-empty`：争议格可以谁都不归（非实心锁）。6 件 `292` 20 格、`308` 19 格、`448` 16 格、`1024`×3 14 格 = 97 格（骨架 104 格里 7 格空着）；装配态仅 `292` 可沿 ±y 脱出，level = 1，唯一装配，逃逸拆解 2400 序列 / 30 零件顺序；生成 11.3 秒（`plans=40 → completions=162722 → evaluated=46`，拒收 `disconnected` 162676、`not_keyed` 33、`multi_axis` 6、`not_unique` 3、`unprintable` 3）。
+
+装配态（颜色 = 6 件）：
+
+![空争议格装配态（彩色 6 件）](examples/generated_burr6_empty_seed0/preview/01_assembled_colored.png)
+
+零件一览（6 件打印姿态，59.7×19.7×19.7 mm，桥接 0）：
+
+![空争议格零件一览](examples/generated_burr6_empty_seed0/preview/03_parts_overview.png)
+
+拼装 6 步（由逃逸拆解倒序：1024#3 → 1024#2 → 448 → 1024 → 308 → 292）：
+
+![空争议格拼装步骤](examples/generated_burr6_empty_seed0/preview/04_assembly_steps.png)
+
+拼装动画（60 帧，`assembly.gif`）：
+
+![空争议格拼装动画](examples/generated_burr6_empty_seed0/assembly.gif)
+
+其余预览见 `examples/generated_burr6_empty_seed0/preview/`：`02_assembled_view2.png`、`05_gif_frames.png`。
+
 ## 目标
 
 输入约束（零件族、数量、包围盒、对称性、难度/互锁要求、可打印性），输出一个互锁体素拼装谜题：
@@ -142,7 +226,8 @@ python -m lubanlock verify examples/generated_seed0/puzzle.json [--oracle]
 python -m lubanlock export examples/generated_seed0/puzzle.json --outdir out --stl --3mf --gif
 ```
 
-- `gen` 选项：`--seed --family {burr6,burr9} --out --level --mode {keyed,proper,any} --no-unique --no-printable --pre-moves --max-attempts --unit --clearance --name`；
+- `gen` 选项：`--seed --family {burr6,burr9,burr10,burr11} --out --level --mode {keyed,proper,any} --no-unique --no-printable --pre-moves --max-attempts --allow-empty --multi --max-group --completion {random,search} --search-nodes --planner {random,llm} --llm-base-url --llm-api-key --llm-model --llm-timeout --llm-temperature --unit --clearance --name`；
+- `planner=llm`：拆解计划由 OpenAI 兼容 `/chat/completions` 大模型给出（环境变量 `LUBANLOCK_LLM_BASE_URL` / `LUBANLOCK_LLM_API_KEY` / `LUBANLOCK_LLM_MODEL`，或上面 `--llm-*` 参数；缺 `LUBANLOCK_LLM_*` 时兜底 `OPENAI_BASE_URL` / `OPENAI_API_KEY`）。模型只输出 `{"moves":[...]}`，本地用与随机计划相同的弧一致性传播 + 连通剪枝校验，失败原因回传模型重试（`lubanlock/llm_planner.py`）；
 - `export` 不给格式默认 STL+3mf；`--template none` 写纯几何 3mf；`--all` 三种全出；GIF 需 numpy + Pillow；
 - `verify` 非零退出码表示有失败项（`--oracle` 额外跑 BurrTools 对拍）。
 
@@ -150,18 +235,20 @@ python -m lubanlock export examples/generated_seed0/puzzle.json --outdir out --s
 
 骨架：`RodSkeleton(dims, slots)` 通用，`family` 选一套 slot——
 - `burr6` 经典六杆：6 根 2×2×6 柱沿三轴各 2 根，盒 6×6×6，骨架 104 格（32 个受争议格）；
-- `burr9` 九杆（chinesejoinery 九根锁 / cashlo Zhuge Liang 3.0 的 3+4+2 错位排布）：2 根 x 向 + 4 根 y 向 + 3 根 z 向 2×2×10 杆，盒 10×10×10，骨架 288 格（56 个受争议格，每根杆长 10、彼此错开 1 格）。
+- `burr9` 九杆（chinesejoinery 九根锁 / cashlo Zhuge Liang 3.0 的 3+4+2 错位排布）：2 根 x 向 + 4 根 y 向 + 3 根 z 向 2×2×10 杆，盒 10×10×10，骨架 288 格（56 个受争议格，每根杆长 10、彼此错开 1 格）；
+- `burr10` 十杆：burr9 骨架上多插 1 根平行 x 向杆 `(0,7,4)` → 3+4+3 排布，10 根杆，盒 10×10×10，骨架 312 格（72 个受争议格：240 单杆 / 56 两杆 / 16 三杆）；
+- `burr11` 十一杆：再加 1 根平行 x 向杆 `(0,1,4)` → 4+4+3 排布，11 根杆，盒 10×10×10，骨架 336 格（88 个受争议格：248 / 72 / 16）。
 
-「受争议」格 = 被 ≥2 根杆覆盖，归谁决定零件形状，其余格归属固定，每格候选 2–3 支。
+「受争议」格 = 被 ≥2 根杆覆盖，归谁决定零件形状，其余格归属固定，每格候选 2–3 支（`allow_empty=True` 时争议格还可以谁都不归，即空格）。
 
-1. 采样拆解计划 `sample_plan(rng)`：`pre_moves` 个有界滑动宏步 + 逐根脱出（每步指定件 / 方向 / 步数）；
+1. 采样拆解计划 `sample_plan(rng)`：`pre_moves` 个有界滑动宏步 + 逐根（或 `multi=True` 时逐组、同向、≤`max_group` 根）脱出；另一条路是 `planner='llm'` 让大模型给计划（`lubanlock/llm_planner.py`：提示词写骨架 → 模型输出 `{"moves":[...]}` → 本地校验，被拒原因 feedback 重试）；
 2. 约束传播 `_apply_move_constraints`：每步滑行路径上「会撞的格对」做弧一致性（`domain(c)=={i}` ⇒ 从 `domain(c+s·d)` 去掉 `j`，反之亦然），任何域清空 ⇒ 计划不可行；
 3. 连通剪枝 `_connectable_ok`：每件的强制格（`domain=={i}`）在「可能格」子图里必须连通；
-4. 补全 `_completions`：对自由格穷举（上限 4096，超了随机抽），再滤连通；
-5. 计划核验 `_plan_conflict_free`：按计划逐步模拟平移，补全出的零件必须真能走通计划（弧一致性只传播「确定归属」的格对，自由格之间的冲突靠这步兜底）；
+4. 补全：默认 `completion='random'` 用 `_completions` 对自由格穷举（上限 4096，超了随机抽）再滤连通；`completion='search'` 用 `_search_completions` 回溯 + MRV 排序 + 每步逐件连通剪枝（节点上限 `search_nodes=5000`），杆多 / 自由格多时明显更快；
+5. 计划核验 `_plan_conflict_free`：按计划逐步模拟平移（多件组按组平移），补全出的零件必须真能走通计划（弧一致性只传播「确定归属」的格对，自由格之间的冲突靠这步兜底）；
 6. 求解器过滤 `evaluate_pieces`：连通 / 不重叠 → 装配态自由度（keyed：恰 1 件可动、单轴、有脱出；proper：无脱出；拒收任一状态多轴可动）→ `BitSolver.solve_level`（level ≥ min_level；死锁 = `unsolvable` 拒收）→ `count_escape_orders` → `solve_assemblies(canonical=True, limit=2) == 1`（唯一装配）；
 7. 可打印性过滤：`piece_report` 每件 0.15 mm 侵蚀 → `printability_ok`（网格闭合、定向、体积 > 0、桥接 ≤ `max_bridge_cm2`、床面 ≥ `min_bed_cm2`）；
-8. 输出 `puzzle.json`（provenance 带 seed / 版本 / 骨架 / 计划 / 每件可打印性 / 生成统计）。
+8. 输出 `puzzle.json`（provenance 带 seed / 版本 / 骨架 / `planner` / `completion` / 计划 `plan_moves` / 每件可打印性 / 生成统计）。
 
 实测（本机 Windows，无 GPU，`D:/miniconda/python.exe`）：
 
@@ -170,14 +257,18 @@ python -m lubanlock export examples/generated_seed0/puzzle.json --outdir out --s
 - BurrTools 计数口径备注：`burrTxt -d -q` 的 assemblies 把同形零件按标签区分（seed 0 三件 1024 同形 → BurrTools 报 3 assemblies = 3 个标签轨道；我们 canonical 模区域对称 + 同形件互换 = 1）；`verify --oracle` 因此只比对 level 与「可装配（assemblies ≥ 1）」，不比 assembly 计数。
 - 已知限制：在经典 6 杆**实心**骨架上，`min_level≥2` / `mode='proper'` 搜 150 个计划（pre_moves 1/2）全部失败（补齐的连通完成全是 level-1 `not_proper` 或死锁）——与 Cutler「实心六杆锁 level 全为 1」的穷举结论一致。API 保留 `mode='proper'` 与 `min_level` 过滤，换骨架（非实心 / 更多杆）才可能出 level≥2。
 - burr9 实测（`--family burr9`）：seed 0 默认参数（唯一装配 + 可打印）88.7 s：9 件 `p00be204f`(31格) / `p0e638baa`×4(30格) / `p18115d29`(29格) / `p51a221d8`(32格) / `p54b65df0`(40格) / `pf1d60887`(36格)，每件 99.7×19.7×19.7 mm、桥接 0、床面 16.61–19.64 cm²；装配态仅 `p54b65df0` 可 ±x 脱出；level=1；逃逸拆解 51840 序列 / 324 零件顺序；`verify --oracle` 8 项 PASS（BurrTools 判 level=1、assemblies=24）。耗时大头是唯一装配检查（`solve_assemblies` 在 10×10×10 / 288 格上每个候选约 3 s）；`--no-unique` 时 seeds 0–9 全部 0.42–2.90 s 成功，均为 keyed level-1、可打印、逃逸序列 2304–709632；10 个 seed 出 9 把不同的锁（seed 4/5 撞成同一把），且 10/10 都不同于 chinesejoinery 参考九根锁（288 格 vs 280 格；每把只有 2–5 件与参考同形，9 件集合无一相等）。
-- 九杆参考与限制：chinesejoinery 九根锁（九柱 / 第三代孔明锁，cashlo Zhuge Liang Puzzle 3.0，CC BY-SA 4.0）正是 3+4+2 错位骨架 2×2×10，14 步拆解里后半段要**多件同时平移**（如 6、7 号一起下移 10 格）；我们只支持单件轴向平移 move，所以参考锁的 level=2 可复现（4 号 +x 1 格 → 9 号 +z 脱出；BurrTools 同判 2），但单件逃逸拆解序列 = 0（完整拆解需多件同时 move，尚未实现）。`proper` / `min_level≥2` 九杆也还没打通（采样 25000 个补全连通的 53 个全是 `not_proper`）。
+- 九杆参考与限制：chinesejoinery 九根锁（九柱 / 第三代孔明锁，cashlo Zhuge Liang Puzzle 3.0，CC BY-SA 4.0）正是 3+4+2 错位骨架 2×2×10，14 步拆解里后半段要**多件同时平移**（如 6、7 号一起下移 10 格）；现在生成计划支持同向多件 move 组（`--multi`），`plan_moves` 能表达这种步，但 `BitSolver` 求解器仍按单件宏步搜索，所以参考锁的 level=2 可复现（4 号 +x 1 格 → 9 号 +z 脱出；BurrTools 同判 2），完整逃逸拆解序列仍 = 0。`proper` / `min_level≥2` 在四个骨架上仍未生成出来（随机/回溯补全与 allow_empty 都没改变这一点；参考锁的 9 件形状在 `out/verify_kongming9.py` 里被单独验证过能过 `evaluate_pieces(proper, level≥2)` 与传播校验，但生成器还没有以参考形状为目标搜出它）。
+- 十杆 / 十一杆（`--family burr10/burr11` + `--completion search --no-unique`）：seed 0 都约 0.85 秒（burr10 10 件 312 格、burr11 11 件 336 格），都是 10×10×10 盒、keyed level-1、可打印、`validate_puzzle` 通过；`search` 补全比默认 `random` 在杆多时快得多（burr9 seed 0：random 试 1028 个补全才 1 个进评估，search 2 个计划 1 个补全即中）。带唯一装配检查：默认 `random` 补全 seed 0 实测 burr10 12.3 秒、burr11 57.5 秒成功；`search` 补全 burr9 22.7 秒、burr10 4.2 秒成功，burr11 seed 0 很慢（跑 8 分钟未完成，已测候选全是 `not_unique`；burr11 先推荐 `--no-unique` 或默认 `random`）。
+- 多件平移（`--multi`，seed 0）：burr6 + `search` 0.43 秒，6 件 24/17/17/16/15/15 格，计划含多件步 `["1008","1935","888"] -y escape`；burr9 默认 `random` 补全 18.6 秒，9 件 40/34/33/33/30/30/30/30/28 格，计划含 2 个两件步（`-x escape`、`-y escape`）。
+- 空争议格（`--allow-empty`，seed 0）：burr6 默认 `random` 补全 11.3 秒出 6 件共 97 格（骨架 104 格）；burr9 `search` 96.9 秒出 9 件 35/32/31/31/30/30/30/30/25 = 274 格（骨架 288 格，14 格谁都不归）。均通过 `validate_puzzle`。
+- LLM 辅助规划（`--planner llm`）：`lubanlock/llm_planner.py` 走任意 OpenAI 兼容 `/chat/completions`（环境变量 `LUBANLOCK_LLM_BASE_URL/API_KEY/MODEL/TIMEOUT/TEMPERATURE` 或 CLI `--llm-*`，兜底 `OPENAI_*`）；模型输出 `{"moves":[...]}` → 本地 `parse_plan` + `verify_plan`（与随机计划同一套传播 + 连通剪枝）→ 补全评估；校验失败或补全全被拒时把原因回传模型重试，最多 `max_attempts` 次。离线用本地假 HTTP 服务器测试（`tests/test_extended.py` 的 `TestLLMPlanner`：正常生成、feedback 重试、CLI、HTTP 500 报错），没有真实 API key 的实测记录。
 
 ### 导出（`lubanlock/exporter.py` + `lubanlock/printability.py`）
 
 - STL：每件 0.15 mm 侵蚀、长轴沿 X 平放、4 个滚转里挑「床面最大 / 悬空最小」、z_min=0、XY 居中；写二进制 STL + `report.json`（尺寸 / 三角数 / 体积 / 床面 / 桥接 / 姿态）。与根 `stl/report.json` 逐字段对拍一致（bed 舍入 11.761 vs 11.76）。
 - 3mf：Bambu Studio 工程结构（对齐根 `make_project_3mf.py`）：`3D/Objects/object_1.model` 存网格、`3D/3dmodel.model` 组件 + 摆盘平移、`Metadata/model_settings.config` 零件名 / extruder=2 / 装配实例、`Metadata/project_settings.config` 复用本机切片模板（默认 `slicer_ref/V2_yellow/Metadata/project_settings.config`，不存在时只写几何；模板不入库）、`Metadata/filament_sequence.json`；默认摆盘中心与根 `POSITIONS` 一致 `(105,138),(175,138),(245,138),(105,182),(175,182),(245,182)`。
-- GIF：取直接脱出序列倒序拼装（每件沿脱出反方向滑入），numpy + Pillow 渲染（可选依赖，缺失时 `export_gif` 抛 ImportError，CLI 给提示）；本机 base 环境无 numpy/PIL，GIF 用 `D:/miniconda/envs/rc-py312/python.exe` 实测（`tests/test_m2.py` 在缺依赖时自动 skip / 检查 ImportError）。
-- 示例产物：`examples/generated_seed0/`（`puzzle.json`、`report.json` + 6 个 STL、`gen-burr6-seed0.3mf`（纯几何）、`assembly.gif` 61 帧约 620 KB、`preview/01…05_*.png`）；九杆示例 `examples/generated_burr9_seed0/`（`puzzle.json`、`report.json` + 9 个 STL、`gen-burr9-seed0.3mf`（纯几何）、`assembly.gif` 91 帧约 942 KB、`preview/01…05_*.png`）。
+- GIF：取直接脱出序列倒序拼装（每件从脱出方向那一侧沿反方向滑入）；多件组步 / 单件逃逸序列为 0 的锁（如 `--multi`）退回拆解计划 `plan_moves` 倒放（组步几件同时滑入），`_assembly_steps` 统一给动画与 `scripts/render_preview.py` 提供拼装步骤；零件配色 `PIECE_PALETTE` 12 色（≥12 件才循环）；numpy + Pillow 渲染（可选依赖，缺失时 `export_gif` 抛 ImportError，CLI 给提示）；本机 base 环境无 numpy/PIL，GIF 用 `D:/miniconda/envs/rc-py312/python.exe` 实测（`tests/test_m2.py` 在缺依赖时自动 skip / 检查 ImportError）。
+- 示例产物：`examples/generated_seed0/`（`puzzle.json`、`report.json` + 6 个 STL、`gen-burr6-seed0.3mf`（纯几何）、`assembly.gif` 61 帧约 612 KB、`preview/01…05_*.png`）；九杆示例 `examples/generated_burr9_seed0/`（`puzzle.json`、`report.json` + 9 个 STL、`gen-burr9-seed0.3mf`（纯几何）、`assembly.gif` 91 帧约 940 KB、`preview/01…05_*.png`）；十杆示例 `examples/generated_burr10_seed0/`（`puzzle.json`、`report.json` + 10 个 STL、`gen-burr10-seed0.3mf`（带切片模板）、`assembly.gif` 101 帧约 1081 KB、`preview/01…05_*.png`）；十一杆示例 `examples/generated_burr11_seed0/`（`puzzle.json`、`report.json` + 11 个 STL、`gen-burr11-seed0.3mf`（带切片模板）、`assembly.gif` 111 帧约 1149 KB、`preview/01…05_*.png`）；多件同移示例 `examples/generated_burr6_multi_seed0/`（`puzzle.json`、`report.json` + 6 个 STL、`gen-burr6-seed0-multi.3mf`（带切片模板）、`assembly.gif` 31 帧约 362 KB、`preview/01…05_*.png`）；空争议格示例 `examples/generated_burr6_empty_seed0/`（`puzzle.json`、`report.json` + 6 个 STL、`gen-burr6-seed0-empty.3mf`（带切片模板）、`assembly.gif` 60 帧约 606 KB、`preview/01…05_*.png`）。
 
 ## 相关理论与工具
 
@@ -199,6 +290,7 @@ python -m lubanlock export examples/generated_seed0/puzzle.json --outdir out --s
 - [x] M1：限定族枚举（2×2×L 柱形件；对称剪枝；canonical ID；计数统计）—— 总里程碑，含 M1a/b/c
 - [x] M2：带约束定向生成 + 可打印性过滤（0.15 mm 侵蚀、禁桥接）+ STL / 3mf / gif 导出 + CLI：`lubanlock/printability.py`、`generator.py`、`exporter.py`、`cli.py`（`python -m lubanlock {gen,solve,verify,export}`），测试 `tests/test_m2.py`（20 个）；实测与已知限制见上「生成算法」「导出」「CLI」三节；示例 `examples/generated_seed0/`
 - [x] M2.5：九杆族 `burr9`（`--family burr9`）：10×10×10 九杆槽位（chinesejoinery 九根锁 3+4+2 排布）；`_plan_conflict_free` 计划核验（修补自由格冲突漏检）；可打印性 `eroded_grid` 泛化到任意边长（原写死 6×6×6）；测试 `tests/test_burr9.py`（9 个）；实测见上；示例 `examples/generated_burr9_seed0/`，预览渲染脚本 `scripts/render_preview.py`
+- [x] M2.6（v0.4）：拓宽能力边界：新家族 `burr10` / `burr11`（burr9 骨架上加平行 x 向杆 `(0,7,4)` / `(0,1,4)`，10×10×10）；回溯补全 `completion='search'`（`_search_completions`，MRV + 逐件连通剪枝）；`multi=True` 同向多件平移 move 组（`plan_moves` 记 `pieces`）；`allow_empty=True` 争议格可空（`EMPTY_OWNER=-1`）；LLM 辅助规划 `lubanlock/llm_planner.py`（OpenAI 兼容 `/chat/completions`，env/CLI 配置，`parse_plan` / `verify_plan` / feedback 重试）；CLI 新选项 `--allow-empty --multi --max-group --completion --search-nodes --planner --llm-*`；测试 `tests/test_extended.py`（16 个，含本地假 HTTP 服务器离线测 LLM 链路），全量 91 tests；`GENERATOR_VERSION` 0.3→0.4；示例 `examples/generated_burr11_seed0/`、`examples/generated_burr6_multi_seed0/`、`examples/generated_burr6_empty_seed0/`（`id` 带 `-multi` / `-empty` 后缀）；拼装动画/预览修滑入方向（从脱出方向一侧滑回）并支持多件组步与 `plan_moves` 倒放（`_assembly_steps`）
 - [ ] 开源仓库包装（README、许可证、测试）
 
 ## 待定

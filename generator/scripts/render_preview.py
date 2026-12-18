@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from lubanlock import assembled_cells, eroded_grid, grid_to_tris, load_puzzle
-from lubanlock.exporter import _approach_animation_plan
+from lubanlock.exporter import PIECE_PALETTE, _assembly_steps
 from lubanlock.pieces import bbox_span
 from lubanlock.printability import piece_report
 
@@ -30,11 +30,7 @@ os.makedirs(OUT, exist_ok=True)
 BG = (247, 245, 240)
 INK = (45, 42, 38)
 SUB = (120, 112, 102)
-PALETTE = [
-    (217, 139, 74), (140, 90, 60), (91, 140, 90),
-    (74, 123, 166), (192, 80, 77), (232, 193, 112),
-    (146, 94, 158), (86, 156, 148), (176, 112, 132),
-]
+PALETTE = PIECE_PALETTE
 UNIT = 10.0
 CLEARANCE = 0.15
 
@@ -191,25 +187,85 @@ d.text((36, head + ch * rows + 12),
 canvas.save(os.path.join(OUT, '03_parts_overview.png'))
 
 # ---------- 4. assembly steps (from GIF plan) ----------
-plan = _approach_animation_plan(puzzle)
-cw, ch = 480, 520
-canvas = Image.new('RGB', (cw * cols, ch * rows + head + foot), BG)
-d = ImageDraw.Draw(canvas)
-d.text((36, 18), f'{pid_title} · 拼装步骤（由逃逸拆解倒序）', font=font(30, True), fill=INK)
-d.text((36, 60), '顺序：' + ' → '.join(ids[idx] for idx, _ in plan), font=font(18), fill=SUB)
+anim = _assembly_steps(puzzle, unit=UNIT)
+steps = anim['steps']
+tiles = []
 placed = []
-for step, (idx, vec) in enumerate(plan):
-    placed.append(idx)
-    r, c = divmod(step, cols)
-    x0, y0 = c * cw, head + r * ch
-    step_tl = [(assembled[ids[j]], colors[j]) for j in placed]
+if anim['initial']:
+    placed = [idx for idx, _ in anim['initial']]
+    tiles.append({'kind': 'initial', 'group': list(placed), 'placed': list(placed)})
+for step in steps:
+    if step['kind'] == 'place':
+        placed = placed + list(step['group'])
+    tiles.append({'kind': step['kind'], 'group': step['group'],
+                  'placed': list(placed), 'step': step})
+
+cw, ch = 480, 520
+rows4 = max(1, math.ceil(len(tiles) / cols))
+seq_parts = []
+if anim['initial']:
+    seq_parts.append(' + '.join(ids[j] for j, _ in anim['initial']))
+for step in steps:
+    if step['kind'] == 'place':
+        seq_parts.append(' + '.join(ids[j] for j in step['group']))
+f_seq = font(18)
+maxw = cw * cols - 72
+seq_lines = ['顺序：' + seq_parts[0]] if seq_parts else ['顺序：']
+for tok in seq_parts[1:]:
+    cand = seq_lines[-1] + ' → ' + tok
+    if probe.textlength(cand, font=f_seq) <= maxw:
+        seq_lines[-1] = cand
+    else:
+        seq_lines.append('　　　→ ' + tok)
+head4 = head + 26 * (len(seq_lines) - 1)
+canvas = Image.new('RGB', (cw * cols, ch * rows4 + head4 + foot), BG)
+d = ImageDraw.Draw(canvas)
+src_label = '由逃逸拆解倒序' if anim['source'] == 'solver' else '由拆解计划倒序'
+d.text((36, 18), f'{pid_title} · 拼装步骤（{src_label}）', font=font(30, True), fill=INK)
+for li, line in enumerate(seq_lines):
+    d.text((36, 60 + li * 26), line, font=f_seq, fill=SUB)
+step_no = 0
+for ti, tile in enumerate(tiles):
+    r, c = divmod(ti, cols)
+    x0, y0 = c * cw, head4 + r * ch
+    step_tl = [(assembled[ids[j]], colors[j]) for j in tile['placed']]
     img = render(step_tl, (cw - 40, 360), view, bounds=bounds)
     paste_center(canvas, img, (x0 + 20, y0 + 4, x0 + cw - 20, y0 + 364))
-    vec_txt = '(%+d,%+d,%+d)' % vec
-    d.text((x0 + 24, y0 + 372), f'第{step + 1}步 · 放入 {ids[idx]} 号', font=font(22, True), fill=INK)
-    d.text((x0 + 24, y0 + 406),
-           f'滑入方向 {vec_txt}（沿脱出方向的反方向）· 已就位 {step + 1}/{n}', font=font(15), fill=SUB)
-    d.rectangle([x0 + 24, y0 + 436, x0 + 52, y0 + 464], fill=colors[idx], outline=INK)
+    if tile['kind'] == 'initial':
+        names = '、'.join(ids[j] for j in tile['group'])
+        title_txt = f'起始 · {names} 号先就位'
+        sub_txt = f'拆解最后剩下的件 · 已就位 {len(tile["placed"])}/{n}'
+        swatch = tile['group']
+    else:
+        step_no += 1
+        step = tile['step']
+        names = '、'.join(ids[j] for j in step['group'])
+        vec_txt = '(%+d,%+d,%+d)' % tuple(-v for v in step['vec'])
+        if step['kind'] == 'slide':
+            title_txt = f'第{step_no}步 · {names} 一起滑回 {step["cells"]} 格'
+            sub_txt = (f'滑回方向 {vec_txt}（脱出方向 {step["direction"]} 的反向）'
+                       f'· 已就位 {len(tile["placed"])}/{n}')
+        elif len(step['group']) == 1:
+            title_txt = f'第{step_no}步 · 放入 {names} 号'
+            sub_txt = (f'滑入方向 {vec_txt}（脱出方向 {step["direction"]} 的反向）'
+                       f'· 已就位 {len(tile["placed"])}/{n}')
+        else:
+            title_txt = (f'第{step_no}步 · 同时放入 {names} 号'
+                         f'（{len(step["group"])} 件一起）')
+            sub_txt = (f'共同滑入方向 {vec_txt}（脱出方向 {step["direction"]} 的反向）'
+                       f'· 已就位 {len(tile["placed"])}/{n}')
+        swatch = step['group'] if step['kind'] == 'place' else []
+    ft = font(22, True)
+    if d.textlength(title_txt, font=ft) > cw - 48:
+        ft = font(18, True)
+    d.text((x0 + 24, y0 + 372), title_txt, font=ft, fill=INK)
+    fs = font(15)
+    if d.textlength(sub_txt, font=fs) > cw - 48:
+        fs = font(13)
+    d.text((x0 + 24, y0 + 406), sub_txt, font=fs, fill=SUB)
+    for si, j in enumerate(swatch[:4]):
+        bx = x0 + 24 + si * 32
+        d.rectangle([bx, y0 + 438, bx + 28, y0 + 466], fill=colors[j], outline=INK)
 dof = puzzle['labels']['dof_assembled']
 movers = [(pid, m) for pid, m in dof.items() if m]
 if len(movers) == 1:
@@ -219,7 +275,7 @@ if len(movers) == 1:
               f'level = {puzzle["solution"]["level"]}')
 else:
     footer = f'装配态可动 {len(movers)} 件；level = {puzzle["solution"]["level"]}'
-d.text((36, head + ch * rows + 12), footer, font=font(17), fill=SUB)
+d.text((36, head4 + ch * rows4 + 12), footer, font=font(17), fill=SUB)
 canvas.save(os.path.join(OUT, '04_assembly_steps.png'))
 
 # ---------- 5. GIF contact sheet ----------

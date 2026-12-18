@@ -1,0 +1,122 @@
+{
+  "id": "gen-burr6-seed0-empty",
+  "name": "burr6 generated lock (seed 0)",
+  "unit_mm": 10.0,
+  "clearance_mm": 0.15,
+  "pieces": [
+    {
+      "step": "step1",
+      "piece": "292",
+      "file": "step1_292.stl",
+      "voxels": 20,
+      "size_mm": [
+        59.7,
+        19.7,
+        19.7
+      ],
+      "tris": 516,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 19.14,
+      "bed_contact_cm2": 10.731,
+      "bridge_cm2": 0.0,
+      "long_axis": "y",
+      "roll_deg": 90
+    },
+    {
+      "step": "step2",
+      "piece": "308",
+      "file": "step2_308.stl",
+      "voxels": 19,
+      "size_mm": [
+        59.7,
+        19.7,
+        19.7
+      ],
+      "tris": 480,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 18.17,
+      "bed_contact_cm2": 10.731,
+      "bridge_cm2": 0.0,
+      "long_axis": "x",
+      "roll_deg": 180
+    },
+    {
+      "step": "step3",
+      "piece": "448",
+      "file": "step3_448.stl",
+      "voxels": 16,
+      "size_mm": [
+        59.7,
+        19.7,
+        19.7
+      ],
+      "tris": 432,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 15.17,
+      "bed_contact_cm2": 10.731,
+      "bridge_cm2": 0.0,
+      "long_axis": "x",
+      "roll_deg": 0
+    },
+    {
+      "step": "step4",
+      "piece": "1024",
+      "file": "step4_1024.stl",
+      "voxels": 14,
+      "size_mm": [
+        59.7,
+        19.7,
+        19.7
+      ],
+      "tris": 372,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 13.26,
+      "bed_contact_cm2": 9.731,
+      "bridge_cm2": 0.0,
+      "long_axis": "y",
+      "roll_deg": 270
+    },
+    {
+      "step": "step5",
+      "piece": "1024#2",
+      "file": "step5_1024-2.stl",
+      "voxels": 14,
+      "size_mm": [
+        59.7,
+        19.7,
+        19.7
+      ],
+      "tris": 372,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 13.26,
+      "bed_contact_cm2": 9.731,
+      "bridge_cm2": 0.0,
+      "long_axis": "z",
+      "roll_deg": 90
+    },
+    {
+      "step": "step6",
+      "piece": "1024#3",
+      "file": "step6_1024-3.stl",
+      "voxels": 14,
+      "size_mm": [
+        59.7,
+        19.7,
+        19.7
+      ],
+      "tris": 372,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 13.26,
+      "bed_contact_cm2": 9.731,
+      "bridge_cm2": 0.0,
+      "long_axis": "z",
+      "roll_deg": 270
+    }
+  ]
+}

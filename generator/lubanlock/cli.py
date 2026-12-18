@@ -12,7 +12,7 @@ import time
 
 from .exporter import DEFAULT_TEMPLATE, export_3mf, export_gif, export_stl, _safe_name
 from .fastsolver import BitSolver
-from .generator import FAMILY_BURR6, FAMILY_BURR9, generate_puzzle
+from .generator import FAMILY_BURR6, FAMILY_BURR9, FAMILY_BURR10, FAMILY_BURR11, generate_puzzle
 from .pieces import is_connected
 from .printability import piece_report, printability_ok
 from .puzzle import assembled_cells, load_puzzle, validate_puzzle, write_puzzle
@@ -40,8 +40,19 @@ def _print_dof(ids, dof):
         print(f'  {pid:>10}  {_fmt_moves(dof[i])}')
 
 
+def _llm_config_from_args(args):
+    cfg = {
+        'base_url': args.llm_base_url, 'api_key': args.llm_api_key,
+        'model': args.llm_model, 'timeout': args.llm_timeout,
+        'temperature': args.llm_temperature,
+    }
+    cfg = {k: v for k, v in cfg.items() if v is not None}
+    return cfg or None
+
+
 def cmd_gen(args):
     t0 = time.time()
+    llm_config = _llm_config_from_args(args) if args.planner == 'llm' else None
     try:
         puzzle, info = generate_puzzle(
             seed=args.seed, family=args.family, min_level=args.level,
@@ -49,7 +60,10 @@ def cmd_gen(args):
             printable=not args.no_printable, unit=args.unit,
             clearance=args.clearance, pre_moves=args.pre_moves,
             max_attempts=args.max_attempts, max_depth=args.max_depth,
-            max_states=args.max_states, name=args.name)
+            max_states=args.max_states, allow_empty=args.allow_empty,
+            multi=args.multi, max_group=args.max_group,
+            completion=args.completion, search_nodes=args.search_nodes,
+            planner=args.planner, llm_config=llm_config, name=args.name)
     except (RuntimeError, ValueError) as exc:
         print(f'生成失败：{exc}')
         return 1
@@ -62,8 +76,12 @@ def cmd_gen(args):
     ids = [p['id'] for p in puzzle['pieces']]
     prov = puzzle['provenance']
     sol = puzzle['solution']
+    planner_note = ''
+    if prov.get('planner') == 'llm':
+        planner_note = f'，planner=llm({prov.get("llm_model")})'
     print(f'生成完成：{puzzle["id"]}  （{dt:.2f} s，seed={args.seed}，'
-          f'mode={prov["mode"]}，min_level={args.level}）')
+          f'mode={prov["mode"]}，min_level={args.level}，'
+          f'completion={prov.get("completion", "random")}{planner_note}）')
     print(f'  输出：{out}  （schema v{puzzle["schema_version"]}，'
           f'validate {"通过" if not errors else "失败: " + "; ".join(errors)}）')
     print(f'  零件（按拼装顺序，共 {len(ids)} 件）：')
@@ -248,8 +266,10 @@ def build_parser():
 
     g = sub.add_parser('gen', help='按约束生成一个鲁班锁 puzzle.json')
     g.add_argument('--seed', type=int, default=0)
-    g.add_argument('--family', choices=[FAMILY_BURR6, FAMILY_BURR9], default=FAMILY_BURR6,
-                   help='零件族：burr6 经典六杆（6×6×6）或 burr9 九杆（10×10×10）')
+    g.add_argument('--family',
+                   choices=[FAMILY_BURR6, FAMILY_BURR9, FAMILY_BURR10, FAMILY_BURR11],
+                   default=FAMILY_BURR6,
+                   help='零件族：burr6 经典六杆（6×6×6）；burr9 九杆、burr10 十杆、burr11 十一杆（10×10×10）')
     g.add_argument('--out', default=None, help='输出 puzzle.json 路径（默认 <id>.json）')
     g.add_argument('--level', type=int, default=1, help='最小 level（burr6 经典骨架实测为 1）')
     g.add_argument('--mode', choices=['keyed', 'proper', 'any'], default=None)
@@ -259,6 +279,26 @@ def build_parser():
     g.add_argument('--max-attempts', type=int, default=2000)
     g.add_argument('--max-depth', type=int, default=8)
     g.add_argument('--max-states', type=int, default=200_000)
+    g.add_argument('--allow-empty', action='store_true',
+                   help='允许争议格谁都不归（非实心锁，可复现 kongming9 式空格）')
+    g.add_argument('--multi', action='store_true',
+                   help='允许同向多件同时平移的拆解步')
+    g.add_argument('--max-group', type=int, default=3,
+                   help='--multi 时一步最多同时移动几根（默认 3）')
+    g.add_argument('--completion', choices=['random', 'search'], default='random',
+                   help='补全方式：random 均匀抽样（旧默认）；search 回溯+连通剪枝')
+    g.add_argument('--search-nodes', type=int, default=5000,
+                   help='completion=search 时每个计划节点的搜索上限')
+    g.add_argument('--planner', choices=['random', 'llm'], default='random',
+                   help='拆解计划来源：random 随机采样；llm 由大模型给出（需配 LUBANLOCK_LLM_*）')
+    g.add_argument('--llm-base-url', default=None,
+                   help='OpenAI 兼容 API 地址（默认环境变量 LUBANLOCK_LLM_BASE_URL）')
+    g.add_argument('--llm-api-key', default=None,
+                   help='API key（默认环境变量 LUBANLOCK_LLM_API_KEY）')
+    g.add_argument('--llm-model', default=None,
+                   help='模型名（默认环境变量 LUBANLOCK_LLM_MODEL）')
+    g.add_argument('--llm-timeout', type=float, default=None)
+    g.add_argument('--llm-temperature', type=float, default=None)
     g.add_argument('--unit', type=float, default=10.0, help='体素边长 mm')
     g.add_argument('--clearance', type=float, default=0.15, help='单面向内侵蚀 mm')
     g.add_argument('--name', default=None)

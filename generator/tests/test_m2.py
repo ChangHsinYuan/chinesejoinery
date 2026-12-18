@@ -371,7 +371,8 @@ class TestExporter(unittest.TestCase):
         for (idx, vec), step in zip(plan, reversed(example)):
             self.assertEqual(ids[idx], step['piece'])
             d = DIRECTIONS[step['direction']]
-            self.assertEqual(vec, (-d[0], -d[1], -d[2]))
+            # 起点在脱出方向 d 那一侧（反向时间沿 -d 滑回），滑入路径 = 脱出路径的逆
+            self.assertEqual(vec, d)
 
     @unittest.skipIf(HAS_RENDER_DEPS, 'numpy/Pillow 已安装，走 test_gif_small')
     def test_gif_requires_deps(self):

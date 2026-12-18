@@ -5,8 +5,9 @@
 - 3mf：Bambu Studio 工程文件（结构对齐根目录 make_project_3mf.py：object_1.model
   存网格、3dmodel.model 组装/摆盘、model_settings.config 零件名与分组、
   project_settings.config 复用切片模板）；
-- GIF：按求解器给出的直接脱出序列倒序拼装，每件沿自身脱出方向的反方向滑入；
-  需要 numpy + Pillow（可选依赖，缺失时报清晰错误）。
+- GIF：按求解器给出的直接脱出序列倒序拼装（多件组步的锁退回拆解计划
+  plan_moves 倒放），每件从脱出方向那一侧沿反方向滑入；需要 numpy + Pillow
+  （可选依赖，缺失时报清晰错误）。
 """
 import json
 import os
@@ -24,6 +25,14 @@ from .puzzle import assembled_cells
 DEFAULT_TEMPLATE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
     'slicer_ref', 'V2_yellow', 'Metadata', 'project_settings.config')
+
+# 12 种区分度够高的零件配色（≥12 件才会循环）
+PIECE_PALETTE = [
+    (217, 139, 74), (140, 90, 60), (91, 140, 90),
+    (74, 123, 166), (192, 80, 77), (232, 193, 112),
+    (146, 94, 158), (86, 156, 148), (176, 112, 132),
+    (98, 166, 206), (164, 156, 62), (208, 112, 168),
+]
 
 
 def _safe_name(text):
@@ -269,9 +278,10 @@ def export_3mf(puzzle, path, *, unit=10.0, clearance=0.15, template_cfg=None,
 # --------------------------------------------------------------------- gif
 
 def _approach_animation_plan(puzzle):
-    """由直接脱出序倒序得到拼装序：[(piece_index, approach_vec)]。
+    """由直接脱出序倒序得到单件拼装序：[(piece_index, approach_vec)]。
 
-    脱出方向 d → 拼装时从 -d 远处滑入（approach_vec 是滑入起点相对就位位置的偏移）。
+    脱出方向 d（零件向 d 滑出）→ 拼装时从 d 那一侧远处滑回，起点偏移 = d、
+    滑入位移 = -d；路径与脱出路径互逆，不会穿过其它零件。
     """
     from .fastsolver import BitSolver
     from .solver import DIRECTIONS
@@ -282,8 +292,96 @@ def _approach_animation_plan(puzzle):
     plan = []
     for idx, dname in reversed(orders.example):
         d = DIRECTIONS[dname]
-        plan.append((idx, (-d[0], -d[1], -d[2])))
+        plan.append((idx, (d[0], d[1], d[2])))
     return plan
+
+
+def _assembly_steps(puzzle, *, travel=95.0, unit=10.0):
+    """拼装动画步骤（拆解的逆过程），支持同向多件组步。
+
+    优先用求解器的单件直接脱出序列；组步才能拆的锁（单件脱出序为 0）退回
+    provenance.plan_moves，把拆解计划倒放：组步里的件一起滑入 / 滑回。
+    返回 {'source': 'solver'|'plan', 'initial': [(idx, 偏移mm)],
+          'steps': [{'group': [idx...], 'direction': 方向名, 'vec': 脱出方向,
+                     'from': [每件起始偏移mm], 'to': [每件结束偏移mm],
+                     'kind': 'place'|'slide', 'cells': 滑格数(仅 slide)}]}
+    """
+    from .fastsolver import BitSolver
+    from .solver import DIRECTIONS
+    pieces = assembled_cells(puzzle)
+    ids = [p['id'] for p in puzzle['pieces']]
+    n = len(ids)
+    orders = BitSolver(pieces).count_escape_orders()
+    if orders.example:
+        steps = []
+        for idx, dname in reversed(orders.example):
+            d = DIRECTIONS[dname]
+            steps.append({
+                'group': [idx], 'direction': dname, 'vec': d,
+                'from': [(travel * d[0], travel * d[1], travel * d[2])],
+                'to': [(0.0, 0.0, 0.0)], 'kind': 'place',
+            })
+        return {'source': 'solver', 'initial': [], 'steps': steps}
+    plan_moves = (puzzle.get('provenance') or {}).get('plan_moves') or []
+    if not plan_moves:
+        raise ValueError('no direct-escape order or plan_moves; cannot build assembly animation')
+    idx_of = {pid: i for i, pid in enumerate(ids)}
+    offsets = [(0, 0, 0)] * n
+    escaped = set()
+    events = []
+    for mv in plan_moves:
+        names = list(mv['pieces']) if 'pieces' in mv else [mv['piece']]
+        group = [idx_of[pid] for pid in names]
+        dname = mv['direction']
+        d = DIRECTIONS[dname]
+        spec = mv.get('steps')
+        if spec == 'escape':
+            events.append({'kind': 'escape', 'group': group, 'direction': dname,
+                           'vec': d, 'offsets': [offsets[i] for i in group]})
+            escaped.update(group)
+        else:
+            k = int(spec)
+            for i in group:
+                o = offsets[i]
+                offsets[i] = (o[0] + d[0] * k, o[1] + d[1] * k, o[2] + d[2] * k)
+            events.append({'kind': 'slide', 'group': group, 'direction': dname,
+                           'vec': d, 'cells': k})
+    cur = {i: (offsets[i][0] * unit, offsets[i][1] * unit, offsets[i][2] * unit)
+           for i in range(n) if i not in escaped}
+    initial = [(i, cur[i]) for i in sorted(cur)]
+    steps = []
+    for ev in reversed(events):
+        d = ev['vec']
+        if ev['kind'] == 'escape':
+            frm, to = [], []
+            for pos, i in enumerate(ev['group']):
+                o = ev['offsets'][pos]
+                base = (o[0] * unit, o[1] * unit, o[2] * unit)
+                frm.append((base[0] + d[0] * travel, base[1] + d[1] * travel,
+                            base[2] + d[2] * travel))
+                to.append(base)
+                cur[i] = base
+            steps.append({'group': list(ev['group']), 'direction': ev['direction'],
+                          'vec': d, 'from': frm, 'to': to, 'kind': 'place'})
+        else:
+            k = ev['cells']
+            frm, to = [], []
+            for i in ev['group']:
+                start = cur[i]
+                end = (start[0] - d[0] * k * unit, start[1] - d[1] * k * unit,
+                       start[2] - d[2] * k * unit)
+                frm.append(start)
+                to.append(end)
+                cur[i] = end
+            steps.append({'group': list(ev['group']), 'direction': ev['direction'],
+                          'vec': d, 'from': frm, 'to': to, 'kind': 'slide',
+                          'cells': k})
+    return {'source': 'plan', 'initial': initial, 'steps': steps}
+
+
+def _step_names(step, ids, sep='、'):
+    return sep.join(ids[i] for i in step['group'])
+
 
 
 def export_gif(puzzle, path, *, unit=10.0, clearance=0.15, width=640, height=520,
@@ -304,13 +402,11 @@ def export_gif(puzzle, path, *, unit=10.0, clearance=0.15, width=640, height=520
     for cells in pieces:
         cuts, filled = eroded_grid(cells, unit, clearance)
         tris.append(grid_to_tris(cuts, filled))
-    plan = _approach_animation_plan(puzzle)
+    anim = _assembly_steps(puzzle, travel=travel, unit=unit)
+    steps = anim['steps']
+    n_steps = len(steps)
 
-    palette = [
-        (217, 139, 74), (140, 90, 60), (91, 140, 90),
-        (74, 123, 166), (192, 80, 77), (232, 193, 112),
-        (146, 94, 158), (86, 156, 148), (176, 112, 132),
-    ]
+    palette = PIECE_PALETTE
     colors = [palette[i % len(palette)] for i in range(n)]
     bg, ink, sub = (247, 245, 240), (45, 42, 38), (120, 112, 102)
 
@@ -401,25 +497,43 @@ def export_gif(puzzle, path, *, unit=10.0, clearance=0.15, width=640, height=520
 
     frames = []
     placed_ids = []
-    for step, (idx, vec) in enumerate(plan):
-        off_full = tuple(travel * x for x in vec)
+    cur_off = {}
+    for idx, off in anim['initial']:
+        placed_ids.append(idx)
+        cur_off[idx] = off
+    for step_no, step in enumerate(steps, start=1):
+        group = step['group']
+        if step['kind'] == 'place':
+            placed_ids.extend(group)
         if cjk:
-            caption = f'\u7b2c{step + 1}\u6b65 \u00b7 \u653e\u5165 {ids[idx]}'
-            hint = f'\u5df2\u5c31\u4f4d\uff1a{step + 1} / {n}'
+            names = '、'.join(ids[i] for i in group)
         else:
-            caption = f'Step {step + 1}: place {ids[idx]}'
-            hint = f'placed {step + 1} / {n}'
-        counter = f'{step + 1} / {n}'
+            names = ', '.join(ids[i] for i in group)
+        if step['kind'] == 'slide':
+            cells = step['cells']
+            caption = (f'第{step_no}步 · {names} 一起滑回 {cells} 格' if cjk
+                       else f'Step {step_no}: slide {names} back {cells} cells')
+        elif len(group) == 1:
+            caption = (f'第{step_no}步 · 放入 {names}' if cjk
+                       else f'Step {step_no}: place {names}')
+        else:
+            caption = (f'第{step_no}步 · 同时放入 {names}（{len(group)} 件）' if cjk
+                       else f'Step {step_no}: place {names} together')
+        placed_n = len(placed_ids)
+        hint = (f'已就位：{placed_n} / {n}' if cjk else f'placed {placed_n} / {n}')
+        counter = f'{placed_n} / {n}'
         for k in range(move_frames):
             t = k / move_frames
             e = t * t * (3 - 2 * t)
-            off = tuple((1 - e) * x for x in off_full)
-            tl = [(tris[j], colors[j]) for j in placed_ids]
-            tl.append((shifted(tris[idx], off), colors[idx]))
+            for pos, idx in enumerate(group):
+                fr, to = step['from'][pos], step['to'][pos]
+                cur_off[idx] = tuple(fr[a] + (to[a] - fr[a]) * e for a in range(3))
+            tl = [(shifted(tris[j], cur_off[j]), colors[j]) for j in placed_ids]
             frames.append(compose(tl, caption, counter))
-        placed_ids.append(idx)
-        tl = [(tris[j], colors[j]) for j in placed_ids]
-        for _ in range(hold_frames if step < n - 1 else hold_frames + 5):
+        for pos, idx in enumerate(group):
+            cur_off[idx] = step['to'][pos]
+        tl = [(shifted(tris[j], cur_off[j]), colors[j]) for j in placed_ids]
+        for _ in range(hold_frames if step_no < n_steps else hold_frames + 5):
             frames.append(compose(tl, caption, counter, hint))
     if cjk:
         frames += [compose(tl, '\u62fc\u88c5\u5b8c\u6210\uff01', f'{n} / {n}')] * 10
@@ -432,6 +546,10 @@ def export_gif(puzzle, path, *, unit=10.0, clearance=0.15, width=640, height=520
                 optimize=True)
     with Image.open(path) as saved:
         gif_frames = saved.n_frames
+    order = [ids[idx] for idx, _ in anim['initial']]
+    for step in steps:
+        if step['kind'] == 'place':
+            order.extend(ids[idx] for idx in step['group'])
     return {'path': path, 'n_frames': gif_frames, 'rendered_frames': len(frames),
-            'order': [ids[idx] for idx, _ in plan],
+            'order': order, 'source': anim['source'],
             'size_bytes': os.path.getsize(path)}
