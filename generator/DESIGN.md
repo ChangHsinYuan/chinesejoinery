@@ -152,7 +152,7 @@
 | `lubanlock/pieces.py` | 连通、旋转规范化、von Känel 编号、规范 ID |
 | `lubanlock/printability.py` | 0.15 mm 侵蚀、网格统计、打印姿态、桥接/床面 |
 | `lubanlock/puzzle.py` | `puzzle.json` v0.1 读写 / 校验 / 装配并集 |
-| `lubanlock/exporter.py` | STL + report.json、Bambu Studio 3mf、GIF（`_assembly_steps`：逃逸序列倒序或 `plan_moves` 倒放，支持多件组步；`PIECE_PALETTE` 12 色） |
+| `lubanlock/exporter.py` | STL + report.json、Bambu Studio 3mf、GIF（`_assembly_steps`：逃逸序列倒序或 `plan_moves` 倒放，支持多件组步；`PIECE_PALETTE` 16 色） |
 | `lubanlock/burrtools.py` | BurrTools 外部对拍（`.xmpuzzle` 导出 + burrTxt 调用） |
 | `lubanlock/cli.py` | 命令行四动词 `gen` / `solve` / `verify` / `export`（`--family` 选族、`--rods/--route/--time-limit/--verbose` 通用路线、新规则开关、LLM 参数） |
 | `scripts/render_preview.py` | 示例目录预览图渲染（01–05 PNG，numpy + Pillow；任何示例目录通用） |
