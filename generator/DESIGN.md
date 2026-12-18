@@ -214,14 +214,22 @@
 | 12 | structured | seed 1 / 同上 | 命中 | 3.1 s | 同骨架，12 件 **1**–12 格（有一件只剩 1 格），拆 12 步 |
 | 12 | structured | seed 2 / 同上 | 命中 | 10.0 s | 同骨架，12 件 5–15 格，拆 14 步 |
 | 12 | free | seed 0 / 120 s + 关唯一性 | 命中 | 1.0 s | 6×7×7，split 4+4+4，union 213，12 件 10–23 格，拆 13 步，桥接 1.97 |
-| 13 | structured | seed 0 / 60 s | 失败 | 60.1 s | L=6 有 31832 个干净布局，试 6 布局 / 63 候选，复评只花 0.3–8.5 秒，拒收 18 `not_disassemblable` + 5 `deadline` |
-| 14 | structured | seed 0 / 60 s | 失败 | 62.2 s | L=6 16586 布局，split 2+6+6，union 160，contested 144；28 候选，拒收 5 `not_unique`（单次最慢 20.4 秒）+ 5 `not_disassemblable` + 1 `deadline` |
+| 13 | structured | seed 0 / 60 s（默认唯一装配） | 失败 | 60.1 s | L=6 有 31832 个干净布局，试 6 布局 / 63 候选，复评只花 0.3–8.5 秒，拒收 18 `not_disassemblable` + 5 `deadline` |
+| 14 | structured | seed 0 / 60 s（默认唯一装配） | 失败 | 62.2 s | L=6 16586 布局，split 2+6+6，union 160，contested 144；28 候选，拒收 5 `not_unique`（单次最慢 20.4 秒）+ 5 `not_disassemblable` + 1 `deadline` |
+| 13 | structured | seed 0–3 / 120 s + 关唯一性（`route=auto`，命中都落在 structured） | **4/4 命中** | 17.9–32.3 s | 全部 6×6×6。seed 2 那把：split 5+4+4，union 160，contested 112，密度 0.741（160 = 13 件格数之和，实心），13 件 5–17 格，拆 13 步**全为直接抽出**，逃逸拆解 886896 序列 / 7904 零件顺序，桥接 1.97，`layouts=2`、67 计划 / 21 复评 / 20 拆不完；seed 0 拆 14 步（含 1 个中间滑步）且有一件仅 1 格 |
+| 13 | structured | seed 0 / 300 s（保留唯一装配） | 命中 | 115.0 s | 零件集合与 id 和关唯一性的 seed 0 完全相同，拒收统计也一致（39 复评 / 38 拆不完）——唯一性一个候选都没刷掉，纯粹多花 3.5 倍时间；seed 1 同参数 140.9 秒命中 |
+| 14 | structured | seed 0–3 / 120 s + 关唯一性 | **4/4 命中** | 7.5–32.2 s | 全部 6×6×6，14 件，拆 14–15 步，最小件 5–9 格，桥接 1.94–2.91 |
+| 14 | structured | seed 0 / 300 s（保留唯一装配） | 失败 | 300 s | 拒收 105 个：93 `not_disassemblable` + 9 `not_unique` + 3 `deadline`；同参数 seed 1 用 73.2 秒命中 |
+| 15 | structured | seed 0–3 / 120 s + 关唯一性 | 3/4 命中 | 29.1–47.9 s | 6×6×6，拆 15–20 步，最小件 3–4 格（零件开始变碎）；seed 2 未命中（8 布局 / 31 骨架 / 479 计划，152 拆不完 + 4 超时） |
+| 13 杆拆解深度探针 | structured | seed 0 / 600 s | — | 31.3 s | 把 `_full_disassembly_plan` 换成会报「卡在第几步」的版本逐候选统计：38 个候选的直方图 `{1: 26, 2: 10, 3: 1, 4: 1}`，第 4 个骨架命中（拆 14 步）。失败模式是「抽出第一根后全死」而不是预算不够，所以放宽 `--time-limit` + 关唯一性就能出锁 |
 | 6 / 9 / 10 / 11 | 分发 | 任意 / — | 与 `generate_puzzle` 逐字节相同 | 0.12 / 0.59 / 0.75 / 5.6 s | provenance 不含 `route` 字段 |
 
 要点三条：
 
 1. **预算守得住**：12 / 13 / 14 杆 `--time-limit 60` 实测 60.1–62.2 秒退出（溢出 <3 秒，来自最后一步 `solve_level` 的 BFS）。
-2. **瓶颈是「完整拆解」这一关，不是几何搜索**：13 杆一个 L 就有上万个干净骨架候选，每个候选复评只花零点几到几秒，但几乎全被判 `not_disassemblable`——第一抽合法、拆到一半卡死。12 杆默认唯一装配路径同理（17 个候选只 2 个进复评，各花 8.3 / 48 秒）。
-3. **大杆数要关唯一性**：唯一装配的精确覆盖在 12 杆上单候选就要 8–48 秒；关掉后 12 杆 seed 0/1/2 用 3.1–16.8 秒全部命中。附带代价是杆数多、盒子小（12 杆 5×5×5 只有 112 格）时会出现极碎零件（seed 1 有一件仅 1 格，打印出来就是个 9.7 mm 小立方）。
+2. **瓶颈是「完整拆解」这一关，不是几何搜索**：13 杆一个 L 就有上万个干净骨架候选，每个候选复评只花零点几到几秒，但几乎全被判 `not_disassemblable`——第一抽合法、拆到一半卡死。12 杆默认唯一装配路径同理（17 个候选只 2 个进复评，各花 8.3 / 48 秒）。不过这一关是**过得去的**：关唯一性 + 120 秒预算下 13 / 14 / 15 杆共 12 个 seed 命中 11 个（唯一失败是 15 杆 seed 2），命中即停本来就在三层做好（`_probe_terms` 首个通过严格复评即返回、`_search_structured` / `_search_free` 首个命中即返回、structured 命中后不再跑 free），所以之前「13 杆以上失败」其实是默认 60 秒 + 默认唯一装配两个默认值叠出来的。
+3. **大杆数要关唯一性**：唯一装配的精确覆盖在 12 杆上单候选就要 8–48 秒；关掉后 12 杆 seed 0/1/2 用 3.1–16.8 秒全部命中，13 杆保留唯一装配也能命中（seed 0 / 1 分别 115.0 / 140.9 秒），14 杆保留唯一装配则一半一半（seed 1 73.2 秒命中，seed 0 300 秒未命中）。附带代价是杆数多、盒子小（12 杆 5×5×5 只有 112 格）时会出现极碎零件（seed 1 有一件仅 1 格，打印出来就是个 9.7 mm 小立方）。
 
 **入库示例**：`examples/generated_burr12_seed0/` 就是表中 seed 0 / 240 秒那一把（`gen --rods 12 --seed 0 --no-unique --time-limit 240`，本次运行 14.2 秒、`provenance.generation.time_s=14.16`，零件与表中一致：5×5×5、split 4+4+4、union 112、12 件 4–14 格、拆 12 步、桥接 2.91），导出链走全套 `export --all`（12 件 STL + `report.json` + 整锁 `assembled.stl` 49.7 mm 立方 / 2736 三角 / 105.5 cm³ + `gen-burr12-seed0.3mf` 带切片模板 + `assembly.gif` 118 帧 1305 KB + `preview/01…05`），`verify --max-bridge-cm2 2.91` 7 项全 PASS。`scripts/render_preview.py` 的零件一览页脚现在按 `provenance.print.max_bridge_cm2` 打印实际阈值（阈值 0 才写「无支撑可打印」，否则写「悬空面需支撑或放宽桥接」），八杆两个示例的 `03_parts_overview.png` 已按新页脚重渲染。
+
+`examples/generated_burr13_seed2/` 是表中 13 杆 seed 2 那一把（`gen --rods 13 --seed 2 --no-unique --time-limit 180`，本次运行 20.8 秒、`provenance.generation.time_s=20.73`：6×6×6、split 5+4+4、union 160、13 件 5–17 格、拆 13 步全为直抽、桥接 1.97），同一套导出链产出 13 件 STL + `report.json`（Σ 体积 151.1 cm³）+ 整锁 `assembled.stl` 59.7 mm 立方 / 4020 三角 + `gen-burr13-seed2.3mf` 带切片模板 + `assembly.gif` 126 帧 1582 KB + `preview/01…05`，`verify --max-bridge-cm2 1.97` 7 项全 PASS（含 `escape_orders` 886896 序列 / 7904 零件顺序对账）。

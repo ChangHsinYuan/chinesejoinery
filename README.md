@@ -7,7 +7,7 @@
 <p align="center">
 一份送给朋友的 3D 打印礼物：<b>6 根互锁方条</b>，从体素提取、互锁验证、参数化建模、一次切片成功，到实物上手把玩。<br>
 6 件 · 20 × 20 × 60 mm · PETG 黄 · 免支撑 · 52 g / 约 1 小时 45 分<br>
-<font color="#FF0000"><b>输入一个杆数，它自己设计一把锁</b></font> —— <a href="generator/README.md">参数化鲁班锁生成器</a>：<code>gen --rods N</code>（N≥4，盒子、杆位、缺口全部现场搜，4–11 杆默认 60 秒内出锁）
+<font color="#FF0000"><b>输入一个杆数，它自己设计一把锁</b></font> —— <a href="generator/README.md">参数化鲁班锁生成器</a>：<code>gen --rods N</code>（N≥4，盒子、杆位、缺口全部现场搜；4–11 杆默认 60 秒内出锁，13 / 14 / 15 杆放宽预算同样出锁）
 </p>
 
 <p align="center">
@@ -53,9 +53,9 @@
 | 时间 | 模型 1h 40m 2s，总预估 1h 45m 29s |
 | 互锁性 | 全装好后**只有钥匙能沿长度方向（±X）抽动**，其余 5 根纹丝不动 |
 
-### 生成器作品（9 把，点击看拼装 GIF）
+### 生成器作品（10 把，点击看拼装 GIF）
 
-<sub>下面 9 把锁全部由仓库内 <code>generator/</code> 从零生成（不搬运任何外部模型），每张动图就是拼装动画，点击可打开原 GIF；对应目录里还有 <code>puzzle.json</code>、分件 STL、3mf 与打印报告。算法、实测数据与复现命令见 <a href="generator/README.md">generator/README.md</a>。</sub>
+<sub>下面 10 把锁全部由仓库内 <code>generator/</code> 从零生成（不搬运任何外部模型），每张动图就是拼装动画，点击可打开原 GIF；对应目录里还有 <code>puzzle.json</code>、分件 STL、3mf 与打印报告。算法、实测数据与复现命令见 <a href="generator/README.md">generator/README.md</a>。</sub>
 
 <table>
   <tr>
@@ -101,9 +101,13 @@
     </td>
   </tr>
   <tr>
-    <td align="center" colspan="3" valign="middle">
+    <td align="center">
+      <a href="generator/examples/generated_burr13_seed2/assembly.gif"><img src="generator/examples/generated_burr13_seed2/assembly.gif" width="230" alt="十三杆拼装动画"></a><br>
+      <b>十三杆 · <code>gen --rods 13</code></b><br><sub>13 件 · 6×6×6 盒 · 13 步直抽 · 126 帧</sub>
+    </td>
+    <td align="center" colspan="2" valign="middle">
       <a href="generator/README.md"><b>更多 → generator/README.md</b></a><br>
-      <sub>生成算法、实测数据、复现命令<br>与每把锁的 01–05 预览图</sub>
+      <sub>生成算法、实测数据、复现命令<br>与每把锁的 01–05 预览图<br>14 / 15 杆同样命中（见「任意杆数」实测表）</sub>
     </td>
   </tr>
 </table>
@@ -227,7 +231,7 @@ bambu-studio.exe --slice 0 --export-3mf luban_lock_export.3mf \
 
 除了这一把锁，`generator/` 里还有一个**参数化鲁班锁生成器**（三步开源计划的第 1 步，核心已完成）：输入约束，输出一把带完整证明的互锁体素拼装谜题。
 
-- **能生成什么**：<font color="#FF0000"><b>输入一个杆数，它自己设计一把锁</b></font>——`gen --rods N` 支持**任意杆数输入**（N≥4，不查内置骨架表，盒子尺寸 / 杆位 / 缺口归属全部现场搜，两条路线：对称定向搜索 / 自由探索）；命中率随杆数衰减——4–11 杆在默认 60 秒预算内可出，12 杆起需关唯一装配（`--no-unique`），13 / 14 杆 60 秒预算内未命中，瓶颈是「完整拆解」这一关而非骨架数量。另有四套内置骨架族——六杆 6×6×6 / 九杆 / 十杆 / 十一杆 10×10×10，和八杆两条路线的示例产物；示例目录里已入库首把 `--rods 12` 生成的十二杆锁（5×5×5、12 件、12 步拆解）；支持 `--completion search`、`--multi`（多件同移拆解）、`--allow-empty`（非实心锁）、`--planner llm`（OpenAI 兼容协议规划器，仅对本地 fake 服务测过）。
+- **能生成什么**：<font color="#FF0000"><b>输入一个杆数，它自己设计一把锁</b></font>——`gen --rods N` 支持**任意杆数输入**（N≥4，不查内置骨架表，盒子尺寸 / 杆位 / 缺口归属全部现场搜，两条路线：对称定向搜索 / 自由探索）；命中率随杆数衰减但没断崖——4–11 杆在默认 60 秒预算内可出，12 杆起建议关唯一装配（`--no-unique`）并把 `--time-limit` 放大，实测 13 / 14 / 15 杆在 `--no-unique --time-limit 120` 下 12 个 seed 命中 11 个（13 杆 17.9–32.3 秒、14 杆 7.5–32.2 秒、15 杆 29.1–47.9 秒，全部 6×6×6）；卡点是「完整拆解」这一关的复评而非骨架数量。另有四套内置骨架族——六杆 6×6×6 / 九杆 / 十杆 / 十一杆 10×10×10，和八杆两条路线的示例产物；示例目录里已入库 `--rods 12` 十二杆锁（5×5×5、12 件、12 步拆解）与 `--rods 13` 十三杆锁（6×6×6、13 件、13 步全为直抽）；支持 `--completion search`、`--multi`（多件同移拆解）、`--allow-empty`（非实心锁）、`--planner llm`（OpenAI 兼容协议规划器，仅对本地 fake 服务测过）。
 - **能产出什么**：每把锁一个目录——`puzzle.json`（开放格式：零件、装配证明、自由度档案、唯一性）+ 每件 STL 与 `report.json` + 整锁 `assembled.stl` + 3mf 工程 + 拼装 GIF + 01–05 预览 PNG；`verify --oracle` 8 项检查全 PASS（含与 BurrTools 对拍），109 个测试通过。
 - **哪些是外部工作**：六杆参考几何、六步装配顺序与九杆 3+4+2 排布取自 chinesejoinery，编号体系遵循 J. von Känel；BurrTools（GPL-3.0）只作外部对拍、不参与生成；Bill Cutler 枚举与相关论文只作理论背景。
 - **哪些是自己做的**：骨架采样与拆法反推、自研求解器与精确覆盖装配器、可打印性过滤、3mf 工程生成、预览与动画渲染（numpy + Pillow），全部在 `generator/` 内。

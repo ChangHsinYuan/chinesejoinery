@@ -8,14 +8,17 @@
 
 `python -m lubanlock gen --rods N`（N≥4）**不查任何内置骨架表**：盒子尺寸、每根杆摆在哪儿、每个争议格归谁，全是现场搜出来的，再经「卡死约束 → 补全 → 求解器复评 → 完整拆解」这条链，输出一把带证明的锁（`puzzle.json` + STL / 3mf / GIF 与内置家族同构）。6 / 9 / 10 / 11 杆命中内置骨架族时直接转调对应族（输出逐字节等价，provenance 不写 `route`）。
 
-命中率随杆数衰减，这一点不藏着——实测（seed 0/1，`D:\miniconda\python.exe`，i7-11700）：
+命中率随杆数衰减，这一点不藏着——实测（seed 0–3，`D:\miniconda\python.exe`，i7-11700）：
 
 | 杆数 | 默认（60 秒预算 + 要求唯一装配） | 备注 |
 |---|---|---|
 | 4 / 5 / 7 / 8 | **命中**，0.3–3.4 秒 | 5×5×5 或 6×6×6 盒，拆 4–9 步 |
 | 6 / 9 / 10 / 11 | **命中**（分发到内置家族），0.6 / 15.7 / 7.7 / 17.9 秒 | 与 `--family` 同一条代码路径 |
 | 12 | 失败（唯一装配穷尽单候选 8–48 秒，60 秒只够复评 2 个） | 加 `--no-unique` 后 3.1–16.8 秒命中，已入库 `examples/generated_burr12_seed0/` |
-| 13 / 14 | 60 秒预算内**未命中** | 瓶颈不是骨架数量（13 杆单个盒型就有 31832 个干净骨架），是「完整拆解」这一关：候选几乎全被判 `not_disassemblable`。放大 `--time-limit` 或换 `--route free` 有没有戏，还没系统扫过 |
+| 13 | 60 秒默认预算（要唯一装配）**未命中**；`--no-unique` 后 **4/4 seed 命中**，17.9–32.3 秒 | 6×6×6 / split 5+4+4；seed 2 那把已入库 `examples/generated_burr13_seed2/`。保留唯一装配也能命中，只是慢：seed 0 115 秒、seed 1 140.9 秒 |
+| 14 / 15 | `--no-unique --time-limit 120`：14 杆 **4/4 命中**（7.5–32.2 秒）、15 杆 **3/4 命中**（29.1–47.9 秒，seed 2 未命中） | 全部落在 6×6×6 盒；14 杆拆 14–15 步（最小件 5–9 格），15 杆拆 15–20 步（最小件 3–4 格，零件开始变碎）；保留唯一装配时 14 杆 seed 1 73.2 秒命中、seed 0 300 秒未命中 |
+
+瓶颈是「完整拆解」这一关，不是骨架数量（13 杆单个盒型就有 31832 个干净骨架）：13 杆 seed 0 前 4 个骨架复评的 38 个候选，拆解深度直方图是 `{1: 26, 2: 10, 3: 1, 4: 1}`——四分之三候选抽出第一根就全死。搜索侧**命中即停**已经做在三层（`_probe_terms` 返回第一个通过严格复评的候选；`_search_structured` / `_search_free` 首个命中即返回；structured 命中后不再跑 free），所以放宽 `--no-unique` 与 `--time-limit` 立刻见效；要让 15 杆以上变稳定，得把「完整拆解」从后置过滤挪进局部搜索的目标函数（与 proper / level≥2 是同一件事）。
 
 还做不到的三件事：proper / level≥2（8 杆上探到 3 个第一滑合法的 proper 候选，全部拆到一半卡死）、非 2×2 截面与变截面零件、需要旋转才能拆的锁（规则只做轴对齐平移）。完整数据与原因见 [DESIGN.md](DESIGN.md) 第三节。
 
@@ -207,6 +210,26 @@
 
 其余预览见 `examples/generated_burr12_seed0/preview/`：`02_assembled_view2.png`、`05_gif_frames.png`。
 
+### 十三杆 · `gen --rods 13`（`examples/generated_burr13_seed2/`）
+
+内置骨架族没有十三杆，这一把同样是通用 N 杆路线现场编出来的（`python -m lubanlock gen --rods 13 --seed 2 --no-unique --time-limit 180`，20.7 秒命中，`route=structured`）：6×6×6 盒、x/y/z 各 5/4/4 根共 13 根 2×2×≤6 杆（split 5+4+4）、并集 160 格 / 112 争议格 / 密度 0.741（160 = 13 件格数之和，实心无空腔）；13 件按拼装顺序 12 / 12 / 10 / 17 / 17 / 14 / 13 / 5 / 11 / 11 / 9 / 13 / 16 格（key = `p17dfa966`，10 格）；装配态仅 key 可沿 +z 脱出，level = 1、最优步 1 个；完整拆解 13 步全为直接抽出（无中间滑步），逃逸拆解 886896 序列 / 7904 零件顺序。搜索侧走了 67 个计划、21 个补全成功并复评、20 个因拆不完被拒（`layouts=2`）。这一把同样走了 `--no-unique`，「装配唯一」未证明。最大桥接 1.97 cm²，打印需支撑或放宽阈值，`verify --max-bridge-cm2 1.97` 7 项全 PASS；整锁 `assembled.stl` 59.7 mm 立方 / 4020 三角 / 151.1 cm³。
+
+![十三杆装配态（彩色 13 件）](examples/generated_burr13_seed2/preview/01_assembled_colored.png)
+
+零件一览（13 件打印姿态：11 件 59.7×19.7×19.7 mm、`pf145dd73` 49.7 mm、最短的 `pa11a085f` 29.7 mm / 5 格，桥接 0–1.97 cm²）：
+
+![十三杆零件一览](examples/generated_burr13_seed2/preview/03_parts_overview.png)
+
+拼装 13 步（由逃逸拆解序列倒序：`p5e657414` → `pf2a84d28` → `pdf2c6d9c` → `p0497735c` → `p9ea57b62` → `pf5147567` → `pf145dd73` → `pa11a085f` → `p63b269fc` → `pb40076d2` → `p53aa6c96` → `p167f70df` → key `p17dfa966`）：
+
+![十三杆拼装步骤](examples/generated_burr13_seed2/preview/04_assembly_steps.png)
+
+拼装动画（126 帧，`assembly.gif`）：
+
+![十三杆拼装动画](examples/generated_burr13_seed2/assembly.gif)
+
+其余预览见 `examples/generated_burr13_seed2/preview/`：`02_assembled_view2.png`、`05_gif_frames.png`。
+
 ## 目标
 
 输入约束（零件族、数量、包围盒、对称性、难度/互锁要求、可打印性），输出一个互锁体素拼装谜题：
@@ -371,7 +394,7 @@ python -u scripts/export_best8.py free 21 1 examples/generated_burr8_route2_seed
 - **严格复评**（两路线共用，`_strict_eval`）：`evaluate_pieces`（keyed、level≥1、可选唯一装配）→ `_full_disassembly_plan`（反复 `solve_level` 直到 N 件全部取出，八杆脚本阶段验证过「有 key ≠ 拆得完」，这里做成硬门槛）→ 侵蚀网格闭合/定向 → 桥接与床面阈值。默认不按桥接拒收，改为把命中那把锁的实际最大桥接写进 `provenance.print.max_bridge_cm2`，CLI 提示 `verify --max-bridge-cm2 X.XX`。
 - **预算与可复现**：局部搜索每轮预算是纯步数（`steps=1500, restarts=1`），墙上时间只在候选/阶段之间生效；`solve_assemblies` 新增 `deadline=` 参数（到点抛 `EnumerationTimeout`，因为「没枚举完」判不了唯一），`_full_disassembly_plan` 每解一步查一次。于是 12 杆 `--time-limit 60` 实测 60.1 秒退出（重写前会拖到 148 秒以上），同一 seed 命中即逐字节可复现（仅 `provenance.generation.time_s` 会变）。
 - **装配器重写（本次的地基）**：`solve_assemblies` 改为位掩码增量 DFS——`by_cell[pi][b]` 记「件 pi 的摆法 li 盖住格 b」、`bad[pi]` 增量累计被已盖格挡掉的摆法，选未覆盖格退化成按位与 + `bit_count`；canonical 去重从「先穷举再过滤」改成搜索过程中直接判重，`limit` 才真能提前止损。8 个已入库示例的原始方案多重集与旧实现完全一致，速度 4–6 倍；burr11 例的唯一装配穷尽 3.1 秒（旧实现报 4.2–8.7 秒/候选、`search` 补全路径曾跑到 8 分钟未完成）。
-- **实测**：见 [DESIGN.md](DESIGN.md) 「三、通用 N 杆路线」的表。要点：4 / 5 / 7 / 8 杆在默认 60 秒预算内 0.3–3.4 秒命中（seed 0 与 seed 1 各一把，8 杆 5×5×5 / split 2+3+3 / 8 件 9–14 格 / 拆 9 步）；6 / 9 / 10 / 11 杆走分发（0.12–5.6 秒，逐字节等价）；12 杆默认（唯一装配）60 秒不够（单候选复评 8–48 秒），`--no-unique` 后 seed 0/1/2 用 3.1–16.8 秒全部命中（`5×5×5` / split `4+4+4` / 12 件 / 完整拆解 12–14 步 / 最大桥接 2.91 cm²），free 路线 12 杆 seed 0 更是 1.0 秒出锁（`6×7×7`）；13 / 14 杆 60 秒预算内失败，拒收几乎全是 `not_disassemblable`。十二杆 seed 0 这一把已导出完整产物（`examples/generated_burr12_seed0/`，见效果预览）。
+- **实测**：见 [DESIGN.md](DESIGN.md) 「三、通用 N 杆路线」的表。要点：4 / 5 / 7 / 8 杆在默认 60 秒预算内 0.3–3.4 秒命中（seed 0 与 seed 1 各一把，8 杆 5×5×5 / split 2+3+3 / 8 件 9–14 格 / 拆 9 步）；6 / 9 / 10 / 11 杆走分发（0.12–5.6 秒，逐字节等价）；12 杆默认（唯一装配）60 秒不够（单候选复评 8–48 秒），`--no-unique` 后 seed 0/1/2 用 3.1–16.8 秒全部命中（`5×5×5` / split `4+4+4` / 12 件 / 完整拆解 12–14 步 / 最大桥接 2.91 cm²），free 路线 12 杆 seed 0 更是 1.0 秒出锁（`6×7×7`）；13 / 14 / 15 杆在 `--no-unique --time-limit 120` 下分别 4/4、4/4、3/4 命中（13 杆 17.9–32.3 秒、14 杆 7.5–32.2 秒、15 杆 29.1–47.9 秒，全部 6×6×6），保留唯一装配时 13 杆 seed 0/1 用 115 / 140.9 秒命中、14 杆 seed 1 73.2 秒命中而 seed 0 300 秒未命中；60 秒默认预算内 13 杆以上失败，拒收几乎全是 `not_disassemblable`（13 杆 seed 0 的 38 个候选拆解深度直方图 `{1: 26, 2: 10, 3: 1, 4: 1}`）。十二杆 seed 0 与十三杆 seed 2 这两把已导出完整产物（`examples/generated_burr12_seed0/`、`examples/generated_burr13_seed2/`，见效果预览）。
 - **测试**：`tests/test_nrod.py`（16 个）覆盖分发等价、非法参数、structured/free 几何与子句数、生成结果的 `validate_puzzle` 与自由度 / 完整拆解门槛、同 seed 逐字节复现、CLI `--rods` 全链路与冲突开关退出码。
 
 ### 导出（`lubanlock/exporter.py` + `lubanlock/printability.py`）
@@ -380,7 +403,7 @@ python -u scripts/export_best8.py free 21 1 examples/generated_burr8_route2_seed
 - 整锁 STL（`export_assembled_stl`，CLI `--assembled`，文件名 `assembled.stl`）：所有件按装配坐标合并进一个二进制 STL，保持装配姿态不转动（盒子轴对齐）、整体 XY 居中、底面 z=0；每件仍各自 0.15 mm 侵蚀（相邻件间留 0.3 mm 缝，是多壳闭合网格，查看时能看出件与件的分界），用于整体查看 / 展示外形而非打印。
 - 3mf：Bambu Studio 工程结构（对齐根 `make_project_3mf.py`）：`3D/Objects/object_1.model` 存网格、`3D/3dmodel.model` 组件 + 摆盘平移、`Metadata/model_settings.config` 零件名 / extruder=2 / 装配实例、`Metadata/project_settings.config` 复用本机切片模板（默认 `slicer_ref/V2_yellow/Metadata/project_settings.config`，不存在时只写几何；模板不入库）、`Metadata/filament_sequence.json`；默认摆盘中心与根 `POSITIONS` 一致 `(105,138),(175,138),(245,138),(105,182),(175,182),(245,182)`。
 - GIF：取直接脱出序列倒序拼装（每件从脱出方向那一侧沿反方向滑入）；多件组步 / 单件逃逸序列为 0 的锁（如 `--multi`）退回拆解计划 `plan_moves` 倒放（组步几件同时滑入），`_assembly_steps` 统一给动画与 `scripts/render_preview.py` 提供拼装步骤；零件配色 `PIECE_PALETTE` 12 色（≥12 件才循环）；numpy + Pillow 渲染（可选依赖，缺失时 `export_gif` 抛 ImportError，CLI 给提示）；本机 base 环境无 numpy/PIL，GIF 用 `D:/miniconda/envs/rc-py312/python.exe` 实测（`tests/test_m2.py` 在缺依赖时自动 skip / 检查 ImportError）。
-- 示例产物：`examples/generated_seed0/`（`puzzle.json`、`report.json` + 6 个 STL、`gen-burr6-seed0.3mf`（纯几何）、`assembly.gif` 61 帧约 612 KB、`preview/01…05_*.png`）；九杆示例 `examples/generated_burr9_seed0/`（`puzzle.json`、`report.json` + 9 个 STL、`gen-burr9-seed0.3mf`（纯几何）、`assembly.gif` 91 帧约 940 KB、`preview/01…05_*.png`）；十杆示例 `examples/generated_burr10_seed0/`（`puzzle.json`、`report.json` + 10 个 STL、`gen-burr10-seed0.3mf`（带切片模板）、`assembly.gif` 101 帧约 1081 KB、`preview/01…05_*.png`）；十一杆示例 `examples/generated_burr11_seed0/`（`puzzle.json`、`report.json` + 11 个 STL、`gen-burr11-seed0.3mf`（带切片模板）、`assembly.gif` 111 帧约 1149 KB、`preview/01…05_*.png`）；多件同移示例 `examples/generated_burr6_multi_seed0/`（`puzzle.json`、`report.json` + 6 个 STL、`gen-burr6-seed0-multi.3mf`（带切片模板）、`assembly.gif` 31 帧约 362 KB、`preview/01…05_*.png`）；空争议格示例 `examples/generated_burr6_empty_seed0/`（`puzzle.json`、`report.json` + 6 个 STL、`gen-burr6-seed0-empty.3mf`（带切片模板）、`assembly.gif` 60 帧约 606 KB、`preview/01…05_*.png`）；八杆路线 1 示例 `examples/generated_burr8_route1_seed0/`（`puzzle.json`、`report.json` + 8 个 STL、整锁 `assembled.stl`（59.7 mm 立方、3564 三角、132.4 cm³）、`gen-burr8-seed0-L6_4666-4.3mf`（带切片模板）、`assembly.gif` 111 帧约 1149 KB、`preview/01…05_*.png`）；八杆路线 2 示例 `examples/generated_burr8_route2_seed0/`（`puzzle.json`、`report.json` + 8 个 STL、整锁 `assembled.stl`（69.7 mm 立方、4848 三角、171.29 cm³）、`gen-burr8-seed0-free21-1.3mf`（带切片模板）、`assembly.gif` 79 帧约 761 KB、`preview/01…05_*.png`）；十二杆示例（通用路线首把）`examples/generated_burr12_seed0/`（`puzzle.json`、`report.json` + 12 个 STL、整锁 `assembled.stl`（49.7 mm 立方、2736 三角、105.5 cm³）、`gen-burr12-seed0.3mf`（带切片模板）、`assembly.gif` 118 帧约 1305 KB、`preview/01…05_*.png`）。
+- 示例产物：`examples/generated_seed0/`（`puzzle.json`、`report.json` + 6 个 STL、`gen-burr6-seed0.3mf`（纯几何）、`assembly.gif` 61 帧约 612 KB、`preview/01…05_*.png`）；九杆示例 `examples/generated_burr9_seed0/`（`puzzle.json`、`report.json` + 9 个 STL、`gen-burr9-seed0.3mf`（纯几何）、`assembly.gif` 91 帧约 940 KB、`preview/01…05_*.png`）；十杆示例 `examples/generated_burr10_seed0/`（`puzzle.json`、`report.json` + 10 个 STL、`gen-burr10-seed0.3mf`（带切片模板）、`assembly.gif` 101 帧约 1081 KB、`preview/01…05_*.png`）；十一杆示例 `examples/generated_burr11_seed0/`（`puzzle.json`、`report.json` + 11 个 STL、`gen-burr11-seed0.3mf`（带切片模板）、`assembly.gif` 111 帧约 1149 KB、`preview/01…05_*.png`）；多件同移示例 `examples/generated_burr6_multi_seed0/`（`puzzle.json`、`report.json` + 6 个 STL、`gen-burr6-seed0-multi.3mf`（带切片模板）、`assembly.gif` 31 帧约 362 KB、`preview/01…05_*.png`）；空争议格示例 `examples/generated_burr6_empty_seed0/`（`puzzle.json`、`report.json` + 6 个 STL、`gen-burr6-seed0-empty.3mf`（带切片模板）、`assembly.gif` 60 帧约 606 KB、`preview/01…05_*.png`）；八杆路线 1 示例 `examples/generated_burr8_route1_seed0/`（`puzzle.json`、`report.json` + 8 个 STL、整锁 `assembled.stl`（59.7 mm 立方、3564 三角、132.4 cm³）、`gen-burr8-seed0-L6_4666-4.3mf`（带切片模板）、`assembly.gif` 111 帧约 1149 KB、`preview/01…05_*.png`）；八杆路线 2 示例 `examples/generated_burr8_route2_seed0/`（`puzzle.json`、`report.json` + 8 个 STL、整锁 `assembled.stl`（69.7 mm 立方、4848 三角、171.29 cm³）、`gen-burr8-seed0-free21-1.3mf`（带切片模板）、`assembly.gif` 79 帧约 761 KB、`preview/01…05_*.png`）；十二杆示例（通用路线首把）`examples/generated_burr12_seed0/`（`puzzle.json`、`report.json` + 12 个 STL、整锁 `assembled.stl`（49.7 mm 立方、2736 三角、105.5 cm³）、`gen-burr12-seed0.3mf`（带切片模板）、`assembly.gif` 118 帧约 1305 KB、`preview/01…05_*.png`）；十三杆示例（通用路线最高杆数入库）`examples/generated_burr13_seed2/`（`puzzle.json`、`report.json` + 13 个 STL、整锁 `assembled.stl`（59.7 mm 立方、4020 三角、151.1 cm³）、`gen-burr13-seed2.3mf`（带切片模板）、`assembly.gif` 126 帧约 1582 KB、`preview/01…05_*.png`）。
 
 ## 相关理论与工具
 
@@ -404,7 +427,7 @@ python -u scripts/export_best8.py free 21 1 examples/generated_burr8_route2_seed
 - [x] M2.5：九杆族 `burr9`（`--family burr9`）：10×10×10 九杆槽位（chinesejoinery 九根锁 3+4+2 排布）；`_plan_conflict_free` 计划核验（修补自由格冲突漏检）；可打印性 `eroded_grid` 泛化到任意边长（原写死 6×6×6）；测试 `tests/test_burr9.py`（9 个）；实测见上；示例 `examples/generated_burr9_seed0/`，预览渲染脚本 `scripts/render_preview.py`
 - [x] M2.6（v0.4）：拓宽能力边界：新家族 `burr10` / `burr11`（burr9 骨架上加平行 x 向杆 `(0,7,4)` / `(0,1,4)`，10×10×10）；回溯补全 `completion='search'`（`_search_completions`，MRV + 逐件连通剪枝）；`multi=True` 同向多件平移 move 组（`plan_moves` 记 `pieces`）；`allow_empty=True` 争议格可空（`EMPTY_OWNER=-1`）；LLM 辅助规划 `lubanlock/llm_planner.py`（OpenAI 兼容 `/chat/completions`，env/CLI 配置，`parse_plan` / `verify_plan` / feedback 重试）；CLI 新选项 `--allow-empty --multi --max-group --completion --search-nodes --planner --llm-*`；测试 `tests/test_extended.py`（16 个，含本地假 HTTP 服务器离线测 LLM 链路），全量 91 tests；`GENERATOR_VERSION` 0.3→0.4；示例 `examples/generated_burr11_seed0/`、`examples/generated_burr6_multi_seed0/`、`examples/generated_burr6_empty_seed0/`（`id` 带 `-multi` / `-empty` 后缀）；拼装动画/预览修滑入方向（从脱出方向一侧滑回）并支持多件组步与 `plan_moves` 倒放（`_assembly_steps`）
 - [x] M2.7：八杆锁两条路线（脚本 `scripts/probe_8rod*.py`、`ls_8rod.py`、`ls_terms.py`、`ls_batch.py`、`free_8rod.py`、`eval_results.py`、`eval_free.py`、`export_best8.py`）：路线 1 2+3+3 对称骨架局部搜索（30 布局 / 137 候选 / 117 唯一 / 21 完整拆解），路线 2 100 随机骨架自由探索（44 keyed 命中 / 43 唯一 / 6 完整拆解）；完整拆解校验 `disasm_full`；示例 `examples/generated_burr8_route1_seed0/`、`examples/generated_burr8_route2_seed0/`（各 8 STL + 整锁 `assembled.stl` + 3mf + gif + preview，verify 7/7，桥接阈值 1.0 / 1.03 cm²）；`lubanlock` 核心未改（`GENERATOR_VERSION` 仍 0.4）
-- [x] M2.8（v0.5）：通用 N 杆 `lubanlock/nrod.py`——`gen --rods N [--route structured/free/auto] [--time-limit] [--verbose] [--max-bridge-cm2]`，库内杆数（6/9/10/11）直接分发，其余杆数现编骨架走八杆两条路线；固定 keyed + level≥1 + 完整拆解门槛；`solve_assemblies` 位掩码增量 DFS 重写（canonical 去重进搜索、`limit` 真提前停止、新增 `deadline` / `EnumerationTimeout`），示例方案多重集与旧实现一致、快 4–6 倍；`evaluate_pieces` 增加 `deadline`；CLI `--family` / `--rods` 互斥并拒绝通用路线不支持的开关（退出码 2）；测试 `tests/test_nrod.py`（16 个，含逐字节复现）+ `test_assembler.py` 的 deadline 用例，全量 109 tests；内置家族含唯一装配的耗时随装配器重写下降（burr9 88.7→15.4 s、burr11 `random` 57.5→17.5 s、burr11 `search` 由 8 分钟未完成→175.7 s 完成）；示例 `examples/generated_burr12_seed0/`（`gen --rods 12`，12 件 5×5×5、完整拆解 12 步）；`GENERATOR_VERSION` 0.4→0.5
+- [x] M2.8（v0.5）：通用 N 杆 `lubanlock/nrod.py`——`gen --rods N [--route structured/free/auto] [--time-limit] [--verbose] [--max-bridge-cm2]`，库内杆数（6/9/10/11）直接分发，其余杆数现编骨架走八杆两条路线；固定 keyed + level≥1 + 完整拆解门槛；`solve_assemblies` 位掩码增量 DFS 重写（canonical 去重进搜索、`limit` 真提前停止、新增 `deadline` / `EnumerationTimeout`），示例方案多重集与旧实现一致、快 4–6 倍；`evaluate_pieces` 增加 `deadline`；CLI `--family` / `--rods` 互斥并拒绝通用路线不支持的开关（退出码 2）；测试 `tests/test_nrod.py`（16 个，含逐字节复现）+ `test_assembler.py` 的 deadline 用例，全量 109 tests；内置家族含唯一装配的耗时随装配器重写下降（burr9 88.7→15.4 s、burr11 `random` 57.5→17.5 s、burr11 `search` 由 8 分钟未完成→175.7 s 完成）；示例 `examples/generated_burr12_seed0/`（`gen --rods 12`，12 件 5×5×5、完整拆解 12 步）、`examples/generated_burr13_seed2/`（`gen --rods 13 --no-unique`，20.7 秒命中，13 件 6×6×6、完整拆解 13 步全为直抽）；13 / 14 / 15 杆命中率扫描（`--no-unique --time-limit 120`：4/4、4/4、3/4）；`GENERATOR_VERSION` 0.4→0.5
 - [ ] 开源仓库包装（README、许可证、测试）
 ## 待定
 

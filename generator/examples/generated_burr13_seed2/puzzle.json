@@ -1,0 +1,1590 @@
+{
+  "schema_version": "0.1",
+  "id": "gen-burr13-seed2",
+  "name": "13-rod generated lock (structured, seed 2)",
+  "provenance": {
+    "kind": "generated",
+    "seed": 2,
+    "generator": "lubanlock",
+    "generator_version": "0.5",
+    "family": "burr13",
+    "skeleton": "burr13",
+    "mode": "keyed",
+    "min_level": 1,
+    "planner": "local_search",
+    "completion": "local_search",
+    "plan_moves": [
+      {
+        "piece": "p17dfa966",
+        "direction": "+z",
+        "steps": "escape"
+      },
+      {
+        "piece": "p53aa6c96",
+        "direction": "-x",
+        "steps": "escape"
+      },
+      {
+        "piece": "p167f70df",
+        "direction": "+x",
+        "steps": "escape"
+      },
+      {
+        "piece": "pb40076d2",
+        "direction": "-y",
+        "steps": "escape"
+      },
+      {
+        "piece": "pa11a085f",
+        "direction": "-y",
+        "steps": "escape"
+      },
+      {
+        "piece": "pf5147567",
+        "direction": "-y",
+        "steps": "escape"
+      },
+      {
+        "piece": "p9ea57b62",
+        "direction": "-z",
+        "steps": "escape"
+      },
+      {
+        "piece": "pf2a84d28",
+        "direction": "-x",
+        "steps": "escape"
+      },
+      {
+        "piece": "pf145dd73",
+        "direction": "-x",
+        "steps": "escape"
+      },
+      {
+        "piece": "p63b269fc",
+        "direction": "+x",
+        "steps": "escape"
+      },
+      {
+        "piece": "pdf2c6d9c",
+        "direction": "-y",
+        "steps": "escape"
+      },
+      {
+        "piece": "p0497735c",
+        "direction": "+x",
+        "steps": "escape"
+      },
+      {
+        "piece": "p5e657414",
+        "direction": "+x",
+        "steps": "escape"
+      }
+    ],
+    "piece_von_kanel": {
+      "p0497735c": null,
+      "p167f70df": null,
+      "p17dfa966": null,
+      "p53aa6c96": null,
+      "p5e657414": null,
+      "p63b269fc": null,
+      "p9ea57b62": null,
+      "pa11a085f": null,
+      "pb40076d2": null,
+      "pdf2c6d9c": null,
+      "pf145dd73": null,
+      "pf2a84d28": null,
+      "pf5147567": null
+    },
+    "generation": {
+      "planner": "local_search",
+      "completion": "local_search",
+      "pre_moves": 0,
+      "route": "structured",
+      "dims": [
+        6,
+        6,
+        6
+      ],
+      "slots": [
+        [
+          0,
+          2,
+          2
+        ],
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          0,
+          1,
+          4
+        ],
+        [
+          0,
+          4,
+          3
+        ],
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          2,
+          2,
+          1
+        ],
+        [
+          1,
+          0,
+          3
+        ],
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          1,
+          4,
+          3
+        ],
+        [
+          2,
+          4,
+          1
+        ],
+        [
+          1,
+          3,
+          1
+        ],
+        [
+          2,
+          3,
+          3
+        ]
+      ],
+      "split": [
+        5,
+        4,
+        4
+      ],
+      "union": 160,
+      "contested": 112,
+      "sizes": [
+        5,
+        9,
+        10,
+        11,
+        11,
+        12,
+        12,
+        13,
+        13,
+        14,
+        16,
+        17,
+        17
+      ],
+      "total": {
+        "plans": 67,
+        "feasible_plans": 21,
+        "completions": 21,
+        "evaluated": 21
+      },
+      "rejected": {
+        "not_disassemblable": 20
+      },
+      "layouts": 2,
+      "skeletons": 0,
+      "time_s": 20.73
+    },
+    "printability": {
+      "p0497735c": {
+        "voxels": 12,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 300,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 11.32,
+        "bed_contact_cm2": 9.701,
+        "bridge_cm2": 0.0,
+        "long_axis": "y",
+        "roll_deg": 0
+      },
+      "p167f70df": {
+        "voxels": 12,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 288,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 11.29,
+        "bed_contact_cm2": 6.761,
+        "bridge_cm2": 1.94,
+        "long_axis": "y",
+        "roll_deg": 180
+      },
+      "p17dfa966": {
+        "voxels": 10,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 228,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 9.38,
+        "bed_contact_cm2": 7.731,
+        "bridge_cm2": 0.0,
+        "long_axis": "x",
+        "roll_deg": 180
+      },
+      "p53aa6c96": {
+        "voxels": 17,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 456,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 16.23,
+        "bed_contact_cm2": 9.791,
+        "bridge_cm2": 0.97,
+        "long_axis": "y",
+        "roll_deg": 270
+      },
+      "p5e657414": {
+        "voxels": 17,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 456,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 16.11,
+        "bed_contact_cm2": 9.701,
+        "bridge_cm2": 0.0,
+        "long_axis": "z",
+        "roll_deg": 180
+      },
+      "p63b269fc": {
+        "voxels": 14,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 348,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 13.2,
+        "bed_contact_cm2": 7.732,
+        "bridge_cm2": 1.969,
+        "long_axis": "z",
+        "roll_deg": 90
+      },
+      "p9ea57b62": {
+        "voxels": 13,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 324,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 12.26,
+        "bed_contact_cm2": 7.762,
+        "bridge_cm2": 1.969,
+        "long_axis": "x",
+        "roll_deg": 270
+      },
+      "pa11a085f": {
+        "voxels": 5,
+        "size_mm": [
+          29.7,
+          19.7,
+          19.7
+        ],
+        "tris": 108,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 4.68,
+        "bed_contact_cm2": 3.851,
+        "bridge_cm2": 0.0,
+        "long_axis": "z",
+        "roll_deg": 90
+      },
+      "pb40076d2": {
+        "voxels": 11,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 264,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 10.35,
+        "bed_contact_cm2": 7.761,
+        "bridge_cm2": 0.97,
+        "long_axis": "x",
+        "roll_deg": 90
+      },
+      "pdf2c6d9c": {
+        "voxels": 11,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 264,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 10.35,
+        "bed_contact_cm2": 8.731,
+        "bridge_cm2": 0.0,
+        "long_axis": "x",
+        "roll_deg": 0
+      },
+      "pf145dd73": {
+        "voxels": 9,
+        "size_mm": [
+          49.7,
+          19.7,
+          19.7
+        ],
+        "tris": 228,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 8.5,
+        "bed_contact_cm2": 5.821,
+        "bridge_cm2": 0.97,
+        "long_axis": "x",
+        "roll_deg": 180
+      },
+      "pf2a84d28": {
+        "voxels": 13,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 324,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 12.26,
+        "bed_contact_cm2": 8.761,
+        "bridge_cm2": 0.0,
+        "long_axis": "y",
+        "roll_deg": 270
+      },
+      "pf5147567": {
+        "voxels": 16,
+        "size_mm": [
+          59.7,
+          19.7,
+          19.7
+        ],
+        "tris": 432,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 15.17,
+        "bed_contact_cm2": 9.731,
+        "bridge_cm2": 0.97,
+        "long_axis": "z",
+        "roll_deg": 0
+      }
+    },
+    "print": {
+      "unit_mm": 10.0,
+      "clearance_mm": 0.15,
+      "max_bridge_cm2": 1.969
+    },
+    "route": "structured",
+    "dims": [
+      6,
+      6,
+      6
+    ],
+    "slots": [
+      [
+        0,
+        2,
+        2
+      ],
+      [
+        0,
+        0,
+        2
+      ],
+      [
+        0,
+        2,
+        0
+      ],
+      [
+        0,
+        1,
+        4
+      ],
+      [
+        0,
+        4,
+        3
+      ],
+      [
+        1,
+        2,
+        3
+      ],
+      [
+        2,
+        2,
+        1
+      ],
+      [
+        1,
+        0,
+        3
+      ],
+      [
+        2,
+        0,
+        1
+      ],
+      [
+        1,
+        4,
+        3
+      ],
+      [
+        2,
+        4,
+        1
+      ],
+      [
+        1,
+        3,
+        1
+      ],
+      [
+        2,
+        3,
+        3
+      ]
+    ],
+    "split": [
+      5,
+      4,
+      4
+    ],
+    "union": 160,
+    "contested": 112,
+    "disassembly_moves": 13
+  },
+  "box": {
+    "dims": [
+      6,
+      6,
+      6
+    ]
+  },
+  "pieces": [
+    {
+      "id": "p0497735c",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          0,
+          5,
+          0
+        ],
+        [
+          0,
+          5,
+          1
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          3,
+          0
+        ],
+        [
+          1,
+          4,
+          0
+        ],
+        [
+          1,
+          5,
+          0
+        ],
+        [
+          1,
+          5,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "p167f70df",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          3,
+          1
+        ],
+        [
+          0,
+          4,
+          0
+        ],
+        [
+          0,
+          4,
+          1
+        ],
+        [
+          0,
+          5,
+          0
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          2,
+          1
+        ],
+        [
+          1,
+          3,
+          1
+        ],
+        [
+          1,
+          5,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "p17dfa966",
+      "cells": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          2,
+          1,
+          1
+        ],
+        [
+          3,
+          1,
+          1
+        ],
+        [
+          4,
+          1,
+          1
+        ],
+        [
+          5,
+          0,
+          0
+        ],
+        [
+          5,
+          0,
+          1
+        ],
+        [
+          5,
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "p53aa6c96",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          1
+        ],
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          0,
+          3,
+          1
+        ],
+        [
+          0,
+          4,
+          0
+        ],
+        [
+          0,
+          4,
+          1
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          3,
+          0
+        ],
+        [
+          1,
+          3,
+          1
+        ],
+        [
+          1,
+          4,
+          0
+        ],
+        [
+          1,
+          4,
+          1
+        ],
+        [
+          1,
+          5,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "p5e657414",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          0,
+          3
+        ],
+        [
+          0,
+          0,
+          5
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          3
+        ],
+        [
+          0,
+          1,
+          4
+        ],
+        [
+          0,
+          1,
+          5
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          2
+        ],
+        [
+          1,
+          0,
+          3
+        ],
+        [
+          1,
+          0,
+          5
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          2
+        ],
+        [
+          1,
+          1,
+          5
+        ]
+      ]
+    },
+    {
+      "id": "p63b269fc",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          0,
+          3
+        ],
+        [
+          0,
+          0,
+          5
+        ],
+        [
+          0,
+          1,
+          3
+        ],
+        [
+          0,
+          1,
+          4
+        ],
+        [
+          0,
+          1,
+          5
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          5
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          3
+        ],
+        [
+          1,
+          1,
+          5
+        ]
+      ]
+    },
+    {
+      "id": "p9ea57b62",
+      "cells": [
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0
+        ],
+        [
+          2,
+          1,
+          1
+        ],
+        [
+          3,
+          0,
+          0
+        ],
+        [
+          4,
+          0,
+          0
+        ],
+        [
+          5,
+          0,
+          0
+        ],
+        [
+          5,
+          1,
+          0
+        ],
+        [
+          5,
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "pa11a085f",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          1,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "pb40076d2",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          3,
+          0,
+          0
+        ],
+        [
+          3,
+          0,
+          1
+        ],
+        [
+          3,
+          1,
+          0
+        ],
+        [
+          4,
+          0,
+          0
+        ],
+        [
+          5,
+          0,
+          0
+        ],
+        [
+          5,
+          1,
+          0
+        ],
+        [
+          5,
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "pdf2c6d9c",
+      "cells": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0
+        ],
+        [
+          3,
+          0,
+          0
+        ],
+        [
+          3,
+          0,
+          1
+        ],
+        [
+          4,
+          0,
+          0
+        ],
+        [
+          5,
+          0,
+          0
+        ],
+        [
+          5,
+          1,
+          0
+        ],
+        [
+          5,
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "pf145dd73",
+      "cells": [
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          2,
+          1,
+          1
+        ],
+        [
+          3,
+          0,
+          0
+        ],
+        [
+          3,
+          0,
+          1
+        ],
+        [
+          3,
+          1,
+          0
+        ],
+        [
+          3,
+          1,
+          1
+        ],
+        [
+          4,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "pf2a84d28",
+      "cells": [
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          1
+        ],
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          0,
+          3,
+          1
+        ],
+        [
+          0,
+          4,
+          0
+        ],
+        [
+          0,
+          5,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          3,
+          1
+        ],
+        [
+          1,
+          5,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "pf5147567",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          0,
+          5
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          2
+        ],
+        [
+          1,
+          0,
+          3
+        ],
+        [
+          1,
+          0,
+          4
+        ],
+        [
+          1,
+          0,
+          5
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          3
+        ],
+        [
+          1,
+          1,
+          4
+        ]
+      ]
+    }
+  ],
+  "assembled": [
+    {
+      "piece": "p0497735c",
+      "rotation": "identity",
+      "translation": [
+        3,
+        0,
+        1
+      ]
+    },
+    {
+      "piece": "p167f70df",
+      "rotation": "identity",
+      "translation": [
+        4,
+        0,
+        3
+      ]
+    },
+    {
+      "piece": "p17dfa966",
+      "rotation": "identity",
+      "translation": [
+        0,
+        4,
+        3
+      ]
+    },
+    {
+      "piece": "p53aa6c96",
+      "rotation": "identity",
+      "translation": [
+        0,
+        0,
+        3
+      ]
+    },
+    {
+      "piece": "p5e657414",
+      "rotation": "identity",
+      "translation": [
+        3,
+        3,
+        0
+      ]
+    },
+    {
+      "piece": "p63b269fc",
+      "rotation": "identity",
+      "translation": [
+        4,
+        1,
+        0
+      ]
+    },
+    {
+      "piece": "p9ea57b62",
+      "rotation": "identity",
+      "translation": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "piece": "pa11a085f",
+      "rotation": "identity",
+      "translation": [
+        2,
+        1,
+        0
+      ]
+    },
+    {
+      "piece": "pb40076d2",
+      "rotation": "identity",
+      "translation": [
+        0,
+        0,
+        2
+      ]
+    },
+    {
+      "piece": "pdf2c6d9c",
+      "rotation": "identity",
+      "translation": [
+        0,
+        2,
+        2
+      ]
+    },
+    {
+      "piece": "pf145dd73",
+      "rotation": "identity",
+      "translation": [
+        0,
+        1,
+        4
+      ]
+    },
+    {
+      "piece": "pf2a84d28",
+      "rotation": "identity",
+      "translation": [
+        2,
+        0,
+        3
+      ]
+    },
+    {
+      "piece": "pf5147567",
+      "rotation": "identity",
+      "translation": [
+        0,
+        1,
+        0
+      ]
+    }
+  ],
+  "solution": {
+    "level": 1,
+    "n_optimal": 1,
+    "optimal_moves": [
+      {
+        "piece": "p17dfa966",
+        "direction": "+z",
+        "steps": null
+      }
+    ],
+    "escape_orders": {
+      "count": 886896,
+      "piece_order_count": 7904,
+      "example": [
+        {
+          "piece": "p17dfa966",
+          "direction": "+z"
+        },
+        {
+          "piece": "p167f70df",
+          "direction": "+x"
+        },
+        {
+          "piece": "p53aa6c96",
+          "direction": "-x"
+        },
+        {
+          "piece": "pb40076d2",
+          "direction": "-y"
+        },
+        {
+          "piece": "p63b269fc",
+          "direction": "+x"
+        },
+        {
+          "piece": "pa11a085f",
+          "direction": "-y"
+        },
+        {
+          "piece": "pf145dd73",
+          "direction": "+x"
+        },
+        {
+          "piece": "pf5147567",
+          "direction": "-y"
+        },
+        {
+          "piece": "p9ea57b62",
+          "direction": "-y"
+        },
+        {
+          "piece": "p0497735c",
+          "direction": "+x"
+        },
+        {
+          "piece": "pdf2c6d9c",
+          "direction": "-z"
+        },
+        {
+          "piece": "pf2a84d28",
+          "direction": "-x"
+        },
+        {
+          "piece": "p5e657414",
+          "direction": "+x"
+        }
+      ]
+    }
+  },
+  "labels": {
+    "n_cells": 160,
+    "density": 0.740741,
+    "dof_assembled": {
+      "p0497735c": {},
+      "p167f70df": {},
+      "p17dfa966": {
+        "+z": null
+      },
+      "p53aa6c96": {},
+      "p5e657414": {},
+      "p63b269fc": {},
+      "p9ea57b62": {},
+      "pa11a085f": {},
+      "pb40076d2": {},
+      "pdf2c6d9c": {},
+      "pf145dd73": {},
+      "pf2a84d28": {},
+      "pf5147567": {}
+    }
+  }
+}
