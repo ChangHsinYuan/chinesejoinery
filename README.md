@@ -167,6 +167,19 @@ bambu-studio.exe --slice 0 --export-3mf luban_lock_export.3mf \
 > `verify_eroded.py` 的结果：6 个零件共用 19 分片/轴的压缩网格；侵蚀后 702 个单元两两不重叠，最小盒间距 **0.3000 mm**，
 > 整体包络 x/y/z ∈ [0.15, 59.85]；每个 STL 独立检查：封闭流形、法向朝外、体积为正。
 
+## 延伸：鲁班锁生成器（`generator/`）
+
+除了这一把锁，`generator/` 里还有一个**参数化鲁班锁生成器**（三步开源计划的第 1 步，核心已完成）：输入约束，输出一把带完整证明的互锁体素拼装谜题。
+
+- **能生成什么**：4 个柱形骨架族（六杆 6×6×6 / 九杆 / 十杆 10×10×10 / 十一杆），支持 `--completion search`、`--multi`（多件同移拆解）、`--allow-empty`（非实心锁）、`--planner llm`（OpenAI 兼容协议规划器，仅对本地 fake 服务测过）。
+- **能产出什么**：每把锁一个目录——`puzzle.json`（开放格式：零件、装配证明、自由度档案、唯一性）+ 每件 STL 与 `report.json` + 3mf 工程 + 拼装 GIF + 01–05 预览 PNG；`verify --oracle` 8 项检查全 PASS（含与 BurrTools 对拍），91 个测试通过。
+- **哪些是外部工作**：六杆参考几何、六步装配顺序与九杆 3+4+2 排布取自 chinesejoinery，编号体系遵循 J. von Känel；BurrTools（GPL-3.0）只作外部对拍、不参与生成；Bill Cutler 枚举与相关论文只作理论背景。
+- **哪些是自己做的**：骨架采样与拆法反推、自研求解器与精确覆盖装配器、可打印性过滤、3mf 工程生成、预览与动画渲染（numpy + Pillow），全部在 `generator/` 内。
+- **已知边界**：只生成「keyed、level 1」的锁；proper / level ≥ 2 生成不出；拆解只做轴对齐平移、不做旋转；LLM 规划器未接真实 API 实测；数据集（第 2 步）目前只有规划文档 `assembly/README.md`。
+- **图片与动画均为本仓库代码生成**：本页与 `generator/examples/*/preview/` 的所有渲染图和 GIF 都由仓库内脚本逐帧渲染——根目录 `render_preview.py`（零件一览 / 拼装步骤 / 装配效果图）和 `render_assembly_gif.py`（拼装动画，重跑后 `preview/assembly.gif` 逐字节一致：99 帧 600 KB），生成器侧为 `lubanlock/exporter.py::export_gif` 与 `scripts/render_preview.py`；没有任何图片或 GIF 是从 chinesejoinery 搬运的。
+
+详见 [`generator/README.md`](generator/README.md)（使用指南 [`USAGE.md`](generator/USAGE.md)、设计文档 [`DESIGN.md`](generator/DESIGN.md)）。
+
 ## 致谢与参考
 
 - **特别致谢**：[Chinese Joinery 榫卯图志 · 鲁班锁](https://chinesejoinery.com/zh/luban-lock/)（<https://chinesejoinery.com/zh/luban-lock/>，作者：兰木）。
