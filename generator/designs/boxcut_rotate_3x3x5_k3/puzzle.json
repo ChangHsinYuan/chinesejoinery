@@ -1,0 +1,583 @@
+{
+  "schema_version": "0.2",
+  "id": "gen-free-seed1-3x3x5-k3-keyed-rot",
+  "name": "free-form box 3x3x5 rotation lock (seed 1)",
+  "provenance": {
+    "kind": "generated",
+    "seed": 1,
+    "generator": "lubanlock",
+    "generator_version": "0.6",
+    "family": "free",
+    "skeleton": "free",
+    "mode": "keyed",
+    "min_level": 1,
+    "planner": "rotor",
+    "completion": "random",
+    "plan_moves": [
+      {
+        "pieces": [
+          "p8b2b8306"
+        ],
+        "direction": "-y",
+        "steps": "escape"
+      },
+      {
+        "pieces": [
+          "p05d9fe6b"
+        ],
+        "direction": "turn",
+        "steps": 0,
+        "turn": [
+          {
+            "piece": "p05d9fe6b",
+            "r_from": 0,
+            "r_to": 4,
+            "axis": "x",
+            "axis_index": 0,
+            "sense": -1,
+            "pivot2": [
+              0,
+              3,
+              5
+            ],
+            "drel": [
+              0,
+              -1,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "pieces": [
+          "p05d9fe6b"
+        ],
+        "direction": "+x",
+        "steps": "escape"
+      }
+    ],
+    "generation": {
+      "planner": "rotor",
+      "shape": "free",
+      "sampler": "rotor",
+      "box": [
+        3,
+        3,
+        5
+      ],
+      "k": 3,
+      "holes": 0,
+      "rotate": true,
+      "turn_play": 0.1,
+      "require_unique": true,
+      "min_piece_cells": 2,
+      "moves": "rotate",
+      "sizes": [
+        3,
+        7,
+        28
+      ],
+      "total": {
+        "attempts": 48805,
+        "sampled": 62,
+        "evaluated": 46
+      },
+      "rejected": {
+        "sample": 48743,
+        "multi_axis": 41,
+        "tiny_piece": 16,
+        "not_keyed": 4
+      },
+      "time_s": 4.75
+    },
+    "printability": {
+      "p05d9fe6b": {
+        "voxels": 28,
+        "size_mm": [
+          49.0,
+          29.0,
+          29.0
+        ],
+        "tris": 852,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 24.04,
+        "bed_contact_cm2": 11.11,
+        "bridge_cm2": 2.0,
+        "long_axis": "z",
+        "roll_deg": 0
+      },
+      "p2693fa10": {
+        "voxels": 3,
+        "size_mm": [
+          29.0,
+          9.0,
+          9.0
+        ],
+        "tris": 60,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 2.35,
+        "bed_contact_cm2": 2.61,
+        "bridge_cm2": 0.0,
+        "long_axis": "z",
+        "roll_deg": 0
+      },
+      "p8b2b8306": {
+        "voxels": 7,
+        "size_mm": [
+          29.0,
+          19.0,
+          19.0
+        ],
+        "tris": 156,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 5.59,
+        "bed_contact_cm2": 4.41,
+        "bridge_cm2": 0.0,
+        "long_axis": "x",
+        "roll_deg": 90
+      }
+    },
+    "print": {
+      "unit_mm": 10.0,
+      "clearance_mm": 0.5,
+      "max_bridge_cm2": 2.0
+    },
+    "shape": "free",
+    "route": "boxcut",
+    "box": [
+      3,
+      3,
+      5
+    ],
+    "k": 3,
+    "holes": 0,
+    "sampler": "rotor",
+    "rotate": true,
+    "turn_play": 0.1,
+    "turn_gap_mm": 1.0,
+    "disassembly_moves": 4
+  },
+  "box": {
+    "dims": [
+      3,
+      3,
+      5
+    ]
+  },
+  "pieces": [
+    {
+      "id": "p05d9fe6b",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          4
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          1
+        ],
+        [
+          0,
+          2,
+          3
+        ],
+        [
+          0,
+          2,
+          4
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          4
+        ],
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          1,
+          2,
+          4
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          2,
+          0,
+          2
+        ],
+        [
+          2,
+          1,
+          0
+        ],
+        [
+          2,
+          1,
+          1
+        ],
+        [
+          2,
+          1,
+          2
+        ],
+        [
+          2,
+          1,
+          4
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          2,
+          2,
+          1
+        ],
+        [
+          2,
+          2,
+          2
+        ],
+        [
+          2,
+          2,
+          3
+        ],
+        [
+          2,
+          2,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "p2693fa10",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "p8b2b8306",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          2,
+          1,
+          0
+        ]
+      ]
+    }
+  ],
+  "assembled": [
+    {
+      "piece": "p05d9fe6b",
+      "rotation": "identity",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "piece": "p2693fa10",
+      "rotation": "identity",
+      "translation": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "piece": "p8b2b8306",
+      "rotation": "identity",
+      "translation": [
+        0,
+        0,
+        3
+      ]
+    }
+  ],
+  "solution": {
+    "level": 1,
+    "n_optimal": 1,
+    "optimal_moves": [
+      {
+        "piece": "p8b2b8306",
+        "direction": "-y",
+        "steps": null
+      }
+    ],
+    "escape_orders": {
+      "count": 0,
+      "piece_order_count": 0,
+      "example": null
+    },
+    "general": {
+      "rules": {
+        "groups": true,
+        "merge": true,
+        "rotate": true,
+        "goal": "separate",
+        "group_fraction": 0.5,
+        "turn_play": 0.1
+      },
+      "complete": true,
+      "status": "ok",
+      "moves": 3,
+      "total_moves": 3,
+      "moves_text": "1.2.0.0.0",
+      "max_group": 1,
+      "steps": [
+        {
+          "pieces": [
+            "p8b2b8306"
+          ],
+          "direction": "-y",
+          "steps": "escape"
+        },
+        {
+          "pieces": [
+            "p05d9fe6b"
+          ],
+          "direction": "turn",
+          "steps": 0,
+          "turn": [
+            {
+              "piece": "p05d9fe6b",
+              "r_from": 0,
+              "r_to": 4,
+              "axis": "x",
+              "axis_index": 0,
+              "sense": -1,
+              "pivot2": [
+                0,
+                3,
+                5
+              ],
+              "drel": [
+                0,
+                -1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "pieces": [
+            "p05d9fe6b"
+          ],
+          "direction": "+x",
+          "steps": "escape"
+        }
+      ],
+      "tree": {
+        "pieces": [
+          "p05d9fe6b",
+          "p2693fa10",
+          "p8b2b8306"
+        ],
+        "moves": [
+          {
+            "pieces": [
+              "p8b2b8306"
+            ],
+            "direction": "-y",
+            "steps": "escape"
+          }
+        ],
+        "separated": [
+          "p8b2b8306"
+        ],
+        "left": {
+          "pieces": [
+            "p05d9fe6b",
+            "p2693fa10"
+          ],
+          "moves": [
+            {
+              "pieces": [
+                "p05d9fe6b"
+              ],
+              "direction": "turn",
+              "steps": 0,
+              "turn": [
+                {
+                  "piece": "p05d9fe6b",
+                  "r_from": 0,
+                  "r_to": 4,
+                  "axis": "x",
+                  "axis_index": 0,
+                  "sense": -1,
+                  "pivot2": [
+                    0,
+                    3,
+                    5
+                  ],
+                  "drel": [
+                    0,
+                    -1,
+                    1
+                  ]
+                }
+              ]
+            },
+            {
+              "pieces": [
+                "p05d9fe6b"
+              ],
+              "direction": "+x",
+              "steps": "escape"
+            }
+          ],
+          "separated": [
+            "p05d9fe6b"
+          ],
+          "left": {
+            "pieces": [
+              "p2693fa10"
+            ],
+            "moves": [],
+            "separated": [],
+            "left": null,
+            "right": null
+          },
+          "right": {
+            "pieces": [
+              "p05d9fe6b"
+            ],
+            "moves": [],
+            "separated": [],
+            "left": null,
+            "right": null
+          }
+        },
+        "right": {
+          "pieces": [
+            "p8b2b8306"
+          ],
+          "moves": [],
+          "separated": [],
+          "left": null,
+          "right": null
+        }
+      }
+    }
+  },
+  "labels": {
+    "n_cells": 38,
+    "density": 0.844444,
+    "dof_assembled": {
+      "p05d9fe6b": {},
+      "p2693fa10": {},
+      "p8b2b8306": {
+        "-y": null
+      }
+    }
+  }
+}

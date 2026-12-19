@@ -8,6 +8,12 @@ from .assembler import (
     region_symmetries,
     solve_assemblies,
 )
+from .boxcut import (
+    MIN_PIECE_CELLS,
+    SAMPLERS,
+    generate_boxcut,
+    parse_box,
+)
 from .burrtools import (
     BurrToolsResult,
     find_burrtxt,
@@ -110,8 +116,10 @@ __all__ = [
     'LLMConfig',
     'ISOMETRIES48',
     'KNOWN_RODS',
+    'MIN_PIECE_CELLS',
     'ROTATIONS24',
     'ROUTES',
+    'SAMPLERS',
     'VON_KANEL_BITS',
     'VON_KANEL_MAX',
     'BurrToolsResult',
@@ -140,6 +148,7 @@ __all__ = [
     'export_gif',
     'export_stl',
     'find_burrtxt',
+    'generate_boxcut',
     'generate_nrod',
     'generate_puzzle',
     'grid_to_tris',
@@ -150,6 +159,7 @@ __all__ = [
     'mesh_stats',
     'min_corner',
     'normalize_cells',
+    'parse_box',
     'parse_plan',
     'piece_id',
     'piece_report',

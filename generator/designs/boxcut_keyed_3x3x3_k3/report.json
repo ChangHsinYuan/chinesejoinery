@@ -1,0 +1,65 @@
+{
+  "id": "gen-free-seed0-3x3x3-k3-keyed",
+  "name": "free-form box 3x3x3 keyed lock (seed 0)",
+  "unit_mm": 10.0,
+  "clearance_mm": 0.15,
+  "pieces": [
+    {
+      "step": "step1",
+      "piece": "p0da28966",
+      "file": "step1_p0da28966.stl",
+      "voxels": 6,
+      "size_mm": [
+        29.7,
+        19.7,
+        19.7
+      ],
+      "tris": 132,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 5.62,
+      "bed_contact_cm2": 3.851,
+      "bridge_cm2": 0.0,
+      "long_axis": "z",
+      "roll_deg": 90
+    },
+    {
+      "step": "step2",
+      "piece": "p20f9341e",
+      "file": "step2_p20f9341e.stl",
+      "voxels": 10,
+      "size_mm": [
+        29.7,
+        29.7,
+        29.7
+      ],
+      "tris": 240,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 9.41,
+      "bed_contact_cm2": 6.791,
+      "bridge_cm2": 0.97,
+      "long_axis": "x",
+      "roll_deg": 270
+    },
+    {
+      "step": "step3",
+      "piece": "p8a42785a",
+      "file": "step3_p8a42785a.stl",
+      "voxels": 11,
+      "size_mm": [
+        29.7,
+        29.7,
+        19.7
+      ],
+      "tris": 312,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 10.47,
+      "bed_contact_cm2": 6.821,
+      "bridge_cm2": 1.0,
+      "long_axis": "x",
+      "roll_deg": 90
+    }
+  ]
+}

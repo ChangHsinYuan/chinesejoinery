@@ -1,0 +1,67 @@
+{
+  "id": "gen-free-seed1-3x3x5-k3-keyed-rot",
+  "name": "free-form box 3x3x5 rotation lock (seed 1)",
+  "unit_mm": 10.0,
+  "clearance_mm": 0.5,
+  "pieces": [
+    {
+      "step": "step1",
+      "piece": "p05d9fe6b",
+      "file": "step1_p05d9fe6b.stl",
+      "voxels": 28,
+      "size_mm": [
+        49.0,
+        29.0,
+        29.0
+      ],
+      "tris": 852,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 24.04,
+      "bed_contact_cm2": 11.11,
+      "bridge_cm2": 2.0,
+      "long_axis": "z",
+      "roll_deg": 0
+    },
+    {
+      "step": "step2",
+      "piece": "p2693fa10",
+      "file": "step2_p2693fa10.stl",
+      "voxels": 3,
+      "size_mm": [
+        29.0,
+        9.0,
+        9.0
+      ],
+      "tris": 60,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 2.35,
+      "bed_contact_cm2": 2.61,
+      "bridge_cm2": 0.0,
+      "long_axis": "z",
+      "roll_deg": 0
+    },
+    {
+      "step": "step3",
+      "piece": "p8b2b8306",
+      "file": "step3_p8b2b8306.stl",
+      "voxels": 7,
+      "size_mm": [
+        29.0,
+        19.0,
+        19.0
+      ],
+      "tris": 156,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 5.59,
+      "bed_contact_cm2": 4.41,
+      "bridge_cm2": 0.0,
+      "long_axis": "x",
+      "roll_deg": 90
+    }
+  ],
+  "assembly_turn_steps": 1,
+  "assembly_warning": "拆解序列含 1 个 90° 转动步：逐件的尺寸/桥接/床面指标只看件自身几何，不含「件能在笼内转起来」这一项，打印前请确认装配间隙撑得住转动扫掠"
+}

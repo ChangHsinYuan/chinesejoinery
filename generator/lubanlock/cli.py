@@ -1,7 +1,8 @@
 """命令行入口：python -m lubanlock {gen,solve,verify,export} ...
 
 四个动词：
-- gen     按 seed 生成一个鲁班锁 puzzle.json（--family 选库内零件族，--rods N 生成任意杆数）；
+- gen     按 seed 生成一个鲁班锁 puzzle.json（--family 选库内零件族，--rods N 生成任意杆数，
+          --shape free --box 3x3x3 --pieces 3 盒内切块生成任意形状锁）；
 - solve   读取 puzzle.json，打印装配态自由度 / level / 最优步 / 逃逸拆解统计；
 - verify  校验 puzzle.json（格式、连通、求解器重算对账、可打印性，可选 BurrTools 对拍）；
 - export  puzzle.json → STL + report.json / Bambu Studio 3mf / 拼装动画 GIF。
@@ -10,6 +11,7 @@ import argparse
 import os
 import time
 
+from .boxcut import SAMPLERS, generate_boxcut
 from .exporter import (
     DEFAULT_TEMPLATE,
     export_3mf,
@@ -76,9 +78,90 @@ def _nrod_unsupported(args):
     return [name for hit, name in checks if hit]
 
 
+_FREE_ONLY_FLAGS = (
+    ('box', '--box'), ('pieces', '--pieces'), ('holes', '--holes'),
+    ('rotate', '--rotate'), ('turn_play', '--turn-play'), ('sampler', '--sampler'),
+)
+
+
+def _free_only_present(args):
+    out = []
+    for attr, flag in _FREE_ONLY_FLAGS:
+        val = getattr(args, attr)
+        if val is not None and val is not False:
+            out.append(flag)
+    return out
+
+
+def _gen_shape(args):
+    """选曲线：显式 --shape 优先；没给时带任何 free 专属开关就走 free，
+    其次 --rods，最后库内零件族。"""
+    if args.shape in ('free', 'rods'):
+        return args.shape
+    if _free_only_present(args):
+        return 'free'
+    if args.rods is not None:
+        return 'rods'
+    return 'family'
+
+
+def _free_unsupported(args):
+    """盒内切块路线不用的库内/计划采样开关。"""
+    checks = (
+        (args.pre_moves not in (None, 0), '--pre-moves'),
+        (args.allow_empty, '--allow-empty'),
+        (args.multi, '--multi'),
+        (args.max_group != 3, '--max-group'),
+        (args.completion != 'random', '--completion'),
+        (args.search_nodes != 5000, '--search-nodes'),
+        (args.planner != 'random', '--planner'),
+        (args.max_attempts != 2000, '--max-attempts'),
+        (args.route != 'auto', '--route'),
+    )
+    return [name for hit, name in checks if hit]
+
+
 def cmd_gen(args):
     t0 = time.time()
-    if args.rods is not None:
+    shape = _gen_shape(args)
+    if shape == 'free':
+        if args.family is not None or args.rods is not None:
+            print('--shape free（含 --box/--pieces/--holes/--rotate/--turn-play/--sampler）'
+                  '与 --family/--rods 互斥')
+            return 2
+        bad = _free_unsupported(args)
+        if bad:
+            print(f'--shape free 路线不支持这些开关：{" ".join(bad)}'
+                  '（盒内切块只做随机切块 + 求解器复评，预算用 --time-limit 控制）')
+            return 2
+        if args.box is None or args.pieces is None:
+            print('--shape free 需要同时给 --box（如 3x3x3）和 --pieces（件数，>=2）')
+            return 2
+        try:
+            puzzle, info = generate_boxcut(
+                args.box, args.pieces, seed=args.seed, time_limit=args.time_limit,
+                mode=args.mode, min_level=args.level,
+                require_unique=False if args.no_unique else True,
+                moves=args.moves, rotate=args.rotate,
+                turn_play=0.1 if args.turn_play is None else args.turn_play,
+                holes=args.holes, sampler=args.sampler or 'auto',
+                min_piece_cells=args.min_piece_cells,
+                printable=not args.no_printable, unit=args.unit,
+                clearance=args.clearance, max_bridge_cm2=args.max_bridge_cm2,
+                max_depth=args.max_depth, max_states=args.max_states,
+                name=args.name, verbose=args.verbose)
+        except (RuntimeError, ValueError) as exc:
+            print(f'生成失败：{exc}')
+            return 1
+    elif shape == 'rods':
+        free_flags = _free_only_present(args)
+        if free_flags:
+            print(f'这些开关只对 --shape free 生效：{" ".join(free_flags)}')
+            return 2
+        if args.rods is None:
+            print('--shape rods 需要同时给 --rods N（6/9/10/11 直接调用对应族，'
+                  '其余走通用 N 杆）')
+            return 2
         bad = _nrod_unsupported(args)
         if args.min_piece_cells is not None and args.rods in KNOWN_RODS:
             bad = bad + ['--min-piece-cells']
@@ -102,7 +185,11 @@ def cmd_gen(args):
         except (RuntimeError, ValueError) as exc:
             print(f'生成失败：{exc}')
             return 1
-    else:
+    elif shape == 'family':
+        free_flags = _free_only_present(args)
+        if free_flags:
+            print(f'这些开关只对 --shape free 生效：{" ".join(free_flags)}')
+            return 2
         if args.min_piece_cells is not None:
             print('--min-piece-cells 只对 --rods 通用路线生效，'
                   '库内零件族（burr6/9/10/11）的杆本来就是整根 2×2 断面')
@@ -135,13 +222,22 @@ def cmd_gen(args):
     ids = [p['id'] for p in puzzle['pieces']]
     prov = puzzle['provenance']
     sol = puzzle['solution']
-    planner_note = ''
-    if prov.get('planner') == 'llm':
-        planner_note = f'，planner=llm({prov.get("llm_model")})'
-    route_note = f'，route={prov["route"]}' if prov.get('route') else ''
-    print(f'生成完成：{puzzle["id"]}  （{dt:.2f} s，seed={args.seed}，'
-          f'mode={prov["mode"]}，min_level={prov.get("min_level", args.level)}，'
-          f'completion={prov.get("completion", "random")}{planner_note}{route_note}）')
+    is_free = prov.get('shape') == 'free'
+    if is_free:
+        box = prov.get('box') or []
+        rot_note = '，rotate=True' if prov.get('rotate') else ''
+        print(f'生成完成：{puzzle["id"]}  （{dt:.2f} s，seed={args.seed}，shape=free，'
+              f'box={"x".join(str(v) for v in box)}，k={prov.get("k")}，'
+              f'sampler={prov.get("sampler")}{rot_note}，mode={prov["mode"]}，'
+              f'min_level={prov.get("min_level", args.level)}）')
+    else:
+        planner_note = ''
+        if prov.get('planner') == 'llm':
+            planner_note = f'，planner=llm({prov.get("llm_model")})'
+        route_note = f'，route={prov["route"]}' if prov.get('route') else ''
+        print(f'生成完成：{puzzle["id"]}  （{dt:.2f} s，seed={args.seed}，'
+              f'mode={prov["mode"]}，min_level={prov.get("min_level", args.level)}，'
+              f'completion={prov.get("completion", "random")}{planner_note}{route_note}）')
     print(f'  输出：{out}  （schema v{puzzle["schema_version"]}，'
           f'validate {"通过" if not errors else "失败: " + "; ".join(errors)}）')
     print(f'  零件（按拼装顺序，共 {len(ids)} 件）：')
@@ -174,11 +270,18 @@ def cmd_gen(args):
         if general.get('status') == 'ok':
             extra = (f'：板上 {general["moves"]} 步 / 含组内 {general["total_moves"]} 步，'
                      f'一步最多同动 {general["max_group"]} 件')
-        print(f'  BurrTools 口径（组移动+分裂）：{verdict}{extra}')
-    tot = prov['generation']['total']
-    print(f'  生成统计：plans={tot["plans"]} feasible={tot["feasible_plans"]} '
-          f'completions={tot["completions"]} evaluated={tot["evaluated"]} '
-          f'rejected={prov["generation"]["rejected"]}')
+        print(f'  BurrTools 口径（{"组移动+分裂+转动" if prov.get("rotate") else "组移动+分裂"}）：'
+              f'{verdict}{extra}')
+    if is_free:
+        tot = prov['generation']['total']
+        print(f'  生成统计：attempts={tot["attempts"]} sampled={tot["sampled"]} '
+              f'evaluated={tot["evaluated"]} '
+              f'rejected={prov["generation"]["rejected"]}')
+    else:
+        tot = prov['generation']['total']
+        print(f'  生成统计：plans={tot["plans"]} feasible={tot["feasible_plans"]} '
+              f'completions={tot["completions"]} evaluated={tot["evaluated"]} '
+              f'rejected={prov["generation"]["rejected"]}')
     uniq_eff = prov['generation'].get('require_unique', not args.no_unique)
     if uniq_eff:
         why = ('显式 --unique' if args.unique
@@ -191,9 +294,15 @@ def cmd_gen(args):
             uniq_note = '未要求（--rods 13 杆起默认，加 --unique 强制要求）'
     print('  唯一装配：' + uniq_note)
     moves_mode = prov['generation'].get('moves', 'strict')
-    print('  拆解口径：' + ('单件（v1.0 规则，每步只动一件）' if moves_mode == 'strict'
-                        else '组移动（BurrTools 规则，一步可同时带多件）'
-                             + ('，显式 --moves group' if args.rods is not None else '')))
+    if moves_mode == 'rotate':
+        tp = prov['generation'].get('turn_play')
+        print('  拆解口径：组移动+转动（BurrTools 规则，必须靠 90° 转动才能拆开，'
+              f'turn_play={tp}，转动间隙 {prov.get("turn_gap_mm", 0):g} mm，'
+              f'打印侵蚀间隙 {prov.get("print", {}).get("clearance_mm", args.clearance)} mm）')
+    else:
+        print('  拆解口径：' + ('单件（v1.0 规则，每步只动一件）' if moves_mode == 'strict'
+                            else '组移动（BurrTools 规则，一步可同时带多件）'
+                                 + ('，显式 --moves group' if args.rods is not None else '')))
     cells_floor = prov['generation'].get('min_piece_cells')
     if cells_floor is not None:
         sizes = prov['generation'].get('sizes') or []
@@ -379,13 +488,29 @@ def build_parser():
                       help='零件族：burr6 经典六杆（6×6×6）；burr9 九杆、burr10 十杆、burr11 十一杆（10×10×10）')
     pick.add_argument('--rods', type=int, default=None,
                       help='任意杆数：库内杆数（6/9/10/11）直接调用对应族，其余走通用 N 杆路线')
+    g.add_argument('--shape', choices=['rods', 'free'], default=None,
+                   help='生成路线：rods 杆件锁（默认；--family/--rods）；'
+                        'free 盒内切块任意形状（配 --box/--pieces；带任何 free 专属开关也会自动走 free）')
+    g.add_argument('--box', default=None,
+                   help='--shape free 的盒子尺寸，如 3x3x3（也认 × / *）')
+    g.add_argument('--pieces', type=int, default=None,
+                   help='--shape free 的件数 k（>=2）')
+    g.add_argument('--holes', default=None,
+                   help='--shape free 预先挖掉的空格数：int 或 lo-hi 区间（每次尝试随机取）；'
+                        '默认自动（proper / level>=2 取 0..体积//4，其余 0）')
+    g.add_argument('--rotate', action='store_true',
+                   help='--shape free 生成旋转锁（要求纯平移拆不开、必须靠 90° 转动；自动用 rotor 采样）')
+    g.add_argument('--turn-play', type=float, default=None,
+                   help='--shape free --rotate 的转动间隙（默认 0.1 = 10 mm 格留 1 mm）')
+    g.add_argument('--sampler', choices=list(SAMPLERS), default=None,
+                   help='--shape free 的切块采样器（默认 auto：keyed→cut，proper k>=3→climb，rotate→rotor）')
     g.add_argument('--route', choices=list(ROUTES), default='auto',
                    help='通用 N 杆路线：structured 定向对称骨架；free 随机骨架；'
                         'auto 先定向后随机（库内杆数忽略）')
     g.add_argument('--time-limit', type=float, default=60.0,
-                   help='--rods 路线的时间预算（秒），预算内未命中则报错退出')
+                   help='--rods / --shape free 路线的时间预算（秒），预算内未命中则报错退出')
     g.add_argument('--verbose', action='store_true',
-                   help='打印 --rods 路线的骨架 / 布局搜索过程')
+                   help='打印 --rods / --shape free 路线的搜索过程')
     g.add_argument('--out', default=None, help='输出 puzzle.json 路径（默认 <id>.json）')
     g.add_argument('--level', type=int, default=1, help='最小 level（burr6 经典骨架实测为 1）')
     g.add_argument('--mode', choices=['keyed', 'proper', 'any'], default=None)
@@ -395,16 +520,18 @@ def build_parser():
     uniq.add_argument('--unique', action='store_true',
                       help='强制要求唯一装配（覆盖 --rods 13 杆起的默认关闭）')
     g.add_argument('--min-piece-cells', type=int, default=None,
-                   help='--rods 路线的单件最少格数门槛，小于它的候选直接拒收（默认 4 = 一整个 '
-                        '2×2 断面，0 关闭；库内零件族不适用）')
+                   help='单件最少格数门槛，小于它的候选直接拒收（--rods 默认 4 = 一整个 '
+                        '2×2 断面；--shape free 默认 2 = 拒 1 格碎屑；0 关闭；库内零件族不适用）')
     g.add_argument('--moves', choices=list(MOVES_MODES), default='strict',
-                   help='--rods 路线的拆解口径：strict = v1.0 单件口径（每步只动一件、'
+                   help='拆解口径：strict = v1.0 单件口径（每步只动一件、'
                         '要求第一件单独脱出）；group = BurrTools 口径（一步可同时带多件、'
                         '目标是分裂后两半各自递归）。注意与 --multi 不同：--multi 只管'
-                        '库内零件族的计划采样，--moves 管通用路线的复评判据')
+                        '库内零件族的计划采样，--moves 管 --rods / --shape free 的复评判据；'
+                        '--shape free --rotate 固定组移动+转动')
     g.add_argument('--no-printable', action='store_true', help='不做可打印性过滤')
     g.add_argument('--max-bridge-cm2', type=float, default=None,
-                   help='单件桥接面积上限（cm²）；不传则六/九/十/十一杆用 0，通用 N 杆只记录实测值')
+                   help='单件桥接面积上限（cm²）；不传则六/九/十/十一杆用 0，'
+                        '通用 N 杆与 --shape free 只记录实测值')
     g.add_argument('--pre-moves', type=int, default=None)
     g.add_argument('--max-attempts', type=int, default=2000)
     g.add_argument('--max-depth', type=int, default=8)

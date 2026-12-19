@@ -1,0 +1,390 @@
+{
+  "schema_version": "0.2",
+  "id": "gen-free-seed0-3x3x3-k2-proper",
+  "name": "free-form box 3x3x3 proper level-2 lock, 2 pieces (seed 0)",
+  "provenance": {
+    "kind": "generated",
+    "seed": 0,
+    "generator": "lubanlock",
+    "generator_version": "0.6",
+    "family": "free",
+    "skeleton": "free",
+    "mode": "proper",
+    "min_level": 2,
+    "planner": "cut",
+    "completion": "random",
+    "plan_moves": [
+      {
+        "piece": "pcff6b233",
+        "direction": "+z",
+        "steps": 1
+      },
+      {
+        "piece": "pcff6b233",
+        "direction": "+x",
+        "steps": "escape"
+      },
+      {
+        "piece": "pc5311c13",
+        "direction": "+x",
+        "steps": "escape"
+      }
+    ],
+    "generation": {
+      "planner": "cut",
+      "shape": "free",
+      "sampler": "cut",
+      "box": [
+        3,
+        3,
+        3
+      ],
+      "k": 2,
+      "holes": [
+        0,
+        6
+      ],
+      "rotate": false,
+      "turn_play": null,
+      "require_unique": true,
+      "min_piece_cells": 2,
+      "moves": "strict",
+      "sizes": [
+        9,
+        15
+      ],
+      "total": {
+        "attempts": 465,
+        "sampled": 465,
+        "evaluated": 302
+      },
+      "rejected": {
+        "tiny_piece": 163,
+        "multi_axis": 265,
+        "not_proper": 34,
+        "unsolvable": 2
+      },
+      "time_s": 0.19
+    },
+    "printability": {
+      "pc5311c13": {
+        "voxels": 9,
+        "size_mm": [
+          29.7,
+          29.7,
+          29.7
+        ],
+        "tris": 204,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 8.44,
+        "bed_contact_cm2": 4.821,
+        "bridge_cm2": 0.97,
+        "long_axis": "x",
+        "roll_deg": 0
+      },
+      "pcff6b233": {
+        "voxels": 15,
+        "size_mm": [
+          29.7,
+          29.7,
+          29.7
+        ],
+        "tris": 408,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 14.23,
+        "bed_contact_cm2": 6.821,
+        "bridge_cm2": 1.94,
+        "long_axis": "x",
+        "roll_deg": 180
+      }
+    },
+    "print": {
+      "unit_mm": 10.0,
+      "clearance_mm": 0.15,
+      "max_bridge_cm2": 1.94
+    },
+    "shape": "free",
+    "route": "boxcut",
+    "box": [
+      3,
+      3,
+      3
+    ],
+    "k": 2,
+    "holes": [
+      0,
+      6
+    ],
+    "sampler": "cut",
+    "rotate": false,
+    "disassembly_moves": 3
+  },
+  "box": {
+    "dims": [
+      3,
+      3,
+      3
+    ]
+  },
+  "pieces": [
+    {
+      "id": "pc5311c13",
+      "cells": [
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          2,
+          1
+        ],
+        [
+          2,
+          1,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "pcff6b233",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          1
+        ],
+        [
+          0,
+          2,
+          2
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          2
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          2
+        ],
+        [
+          1,
+          2,
+          2
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          2
+        ],
+        [
+          2,
+          1,
+          1
+        ],
+        [
+          2,
+          1,
+          2
+        ],
+        [
+          2,
+          2,
+          2
+        ]
+      ]
+    }
+  ],
+  "assembled": [
+    {
+      "piece": "pc5311c13",
+      "rotation": "identity",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "piece": "pcff6b233",
+      "rotation": "identity",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "solution": {
+    "level": 2,
+    "n_optimal": 4,
+    "optimal_moves": [
+      {
+        "piece": "pc5311c13",
+        "direction": "-z",
+        "steps": 1
+      },
+      {
+        "piece": "pc5311c13",
+        "direction": "-x",
+        "steps": null
+      }
+    ],
+    "escape_orders": {
+      "count": 0,
+      "piece_order_count": 0,
+      "example": null
+    },
+    "general": {
+      "rules": {
+        "groups": true,
+        "merge": true,
+        "rotate": false,
+        "goal": "separate",
+        "group_fraction": 0.5
+      },
+      "complete": true,
+      "status": "ok",
+      "moves": 2,
+      "total_moves": 2,
+      "moves_text": "2.0.0",
+      "max_group": 1,
+      "steps": [
+        {
+          "pieces": [
+            "pc5311c13"
+          ],
+          "direction": "-z",
+          "steps": 1
+        },
+        {
+          "pieces": [
+            "pc5311c13"
+          ],
+          "direction": "-x",
+          "steps": "escape"
+        }
+      ],
+      "tree": {
+        "pieces": [
+          "pc5311c13",
+          "pcff6b233"
+        ],
+        "moves": [
+          {
+            "pieces": [
+              "pc5311c13"
+            ],
+            "direction": "-z",
+            "steps": 1
+          },
+          {
+            "pieces": [
+              "pc5311c13"
+            ],
+            "direction": "-x",
+            "steps": "escape"
+          }
+        ],
+        "separated": [
+          "pc5311c13"
+        ],
+        "left": {
+          "pieces": [
+            "pcff6b233"
+          ],
+          "moves": [],
+          "separated": [],
+          "left": null,
+          "right": null
+        },
+        "right": {
+          "pieces": [
+            "pc5311c13"
+          ],
+          "moves": [],
+          "separated": [],
+          "left": null,
+          "right": null
+        }
+      }
+    }
+  },
+  "labels": {
+    "n_cells": 24,
+    "density": 0.888889,
+    "dof_assembled": {
+      "pc5311c13": {
+        "-z": 1
+      },
+      "pcff6b233": {
+        "+z": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,457 @@
+{
+  "schema_version": "0.2",
+  "id": "gen-free-seed0-3x3x3-k3-keyed",
+  "name": "free-form box 3x3x3 keyed lock (seed 0)",
+  "provenance": {
+    "kind": "generated",
+    "seed": 0,
+    "generator": "lubanlock",
+    "generator_version": "0.6",
+    "family": "free",
+    "skeleton": "free",
+    "mode": "keyed",
+    "min_level": 1,
+    "planner": "cut",
+    "completion": "random",
+    "plan_moves": [
+      {
+        "piece": "p8a42785a",
+        "direction": "+z",
+        "steps": "escape"
+      },
+      {
+        "piece": "p20f9341e",
+        "direction": "+y",
+        "steps": "escape"
+      },
+      {
+        "piece": "p0da28966",
+        "direction": "+x",
+        "steps": "escape"
+      }
+    ],
+    "generation": {
+      "planner": "cut",
+      "shape": "free",
+      "sampler": "cut",
+      "box": [
+        3,
+        3,
+        3
+      ],
+      "k": 3,
+      "holes": 0,
+      "rotate": false,
+      "turn_play": null,
+      "require_unique": true,
+      "min_piece_cells": 2,
+      "moves": "strict",
+      "sizes": [
+        6,
+        10,
+        11
+      ],
+      "total": {
+        "attempts": 2417,
+        "sampled": 2417,
+        "evaluated": 897
+      },
+      "rejected": {
+        "multi_axis": 891,
+        "tiny_piece": 1520,
+        "not_keyed": 5
+      },
+      "time_s": 0.87
+    },
+    "printability": {
+      "p0da28966": {
+        "voxels": 6,
+        "size_mm": [
+          29.7,
+          19.7,
+          19.7
+        ],
+        "tris": 132,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 5.62,
+        "bed_contact_cm2": 3.851,
+        "bridge_cm2": 0.0,
+        "long_axis": "z",
+        "roll_deg": 90
+      },
+      "p20f9341e": {
+        "voxels": 10,
+        "size_mm": [
+          29.7,
+          29.7,
+          29.7
+        ],
+        "tris": 240,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 9.41,
+        "bed_contact_cm2": 6.791,
+        "bridge_cm2": 0.97,
+        "long_axis": "x",
+        "roll_deg": 270
+      },
+      "p8a42785a": {
+        "voxels": 11,
+        "size_mm": [
+          29.7,
+          29.7,
+          19.7
+        ],
+        "tris": 312,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 10.47,
+        "bed_contact_cm2": 6.821,
+        "bridge_cm2": 1.0,
+        "long_axis": "x",
+        "roll_deg": 90
+      }
+    },
+    "print": {
+      "unit_mm": 10.0,
+      "clearance_mm": 0.15,
+      "max_bridge_cm2": 1.0
+    },
+    "shape": "free",
+    "route": "boxcut",
+    "box": [
+      3,
+      3,
+      3
+    ],
+    "k": 3,
+    "holes": 0,
+    "sampler": "cut",
+    "rotate": false,
+    "disassembly_moves": 3
+  },
+  "box": {
+    "dims": [
+      3,
+      3,
+      3
+    ]
+  },
+  "pieces": [
+    {
+      "id": "p0da28966",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          2
+        ],
+        [
+          1,
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "p20f9341e",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          1
+        ],
+        [
+          0,
+          2,
+          2
+        ],
+        [
+          1,
+          2,
+          1
+        ],
+        [
+          1,
+          2,
+          2
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          2,
+          2,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "p8a42785a",
+      "cells": [
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          2
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          2
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          2,
+          0,
+          2
+        ]
+      ]
+    }
+  ],
+  "assembled": [
+    {
+      "piece": "p0da28966",
+      "rotation": "identity",
+      "translation": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "piece": "p20f9341e",
+      "rotation": "identity",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "piece": "p8a42785a",
+      "rotation": "identity",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "solution": {
+    "level": 1,
+    "n_optimal": 1,
+    "optimal_moves": [
+      {
+        "piece": "p8a42785a",
+        "direction": "+z",
+        "steps": null
+      }
+    ],
+    "escape_orders": {
+      "count": 12,
+      "piece_order_count": 2,
+      "example": [
+        {
+          "piece": "p8a42785a",
+          "direction": "+z"
+        },
+        {
+          "piece": "p0da28966",
+          "direction": "-y"
+        },
+        {
+          "piece": "p20f9341e",
+          "direction": "+x"
+        }
+      ]
+    },
+    "general": {
+      "rules": {
+        "groups": true,
+        "merge": true,
+        "rotate": false,
+        "goal": "separate",
+        "group_fraction": 0.5
+      },
+      "complete": true,
+      "status": "ok",
+      "moves": 2,
+      "total_moves": 2,
+      "moves_text": "1.1.0.0.0",
+      "max_group": 1,
+      "steps": [
+        {
+          "pieces": [
+            "p8a42785a"
+          ],
+          "direction": "+z",
+          "steps": "escape"
+        },
+        {
+          "pieces": [
+            "p0da28966"
+          ],
+          "direction": "-y",
+          "steps": "escape"
+        }
+      ],
+      "tree": {
+        "pieces": [
+          "p0da28966",
+          "p20f9341e",
+          "p8a42785a"
+        ],
+        "moves": [
+          {
+            "pieces": [
+              "p8a42785a"
+            ],
+            "direction": "+z",
+            "steps": "escape"
+          }
+        ],
+        "separated": [
+          "p8a42785a"
+        ],
+        "left": {
+          "pieces": [
+            "p0da28966",
+            "p20f9341e"
+          ],
+          "moves": [
+            {
+              "pieces": [
+                "p0da28966"
+              ],
+              "direction": "-y",
+              "steps": "escape"
+            }
+          ],
+          "separated": [
+            "p0da28966"
+          ],
+          "left": {
+            "pieces": [
+              "p20f9341e"
+            ],
+            "moves": [],
+            "separated": [],
+            "left": null,
+            "right": null
+          },
+          "right": {
+            "pieces": [
+              "p0da28966"
+            ],
+            "moves": [],
+            "separated": [],
+            "left": null,
+            "right": null
+          }
+        },
+        "right": {
+          "pieces": [
+            "p8a42785a"
+          ],
+          "moves": [],
+          "separated": [],
+          "left": null,
+          "right": null
+        }
+      }
+    }
+  },
+  "labels": {
+    "n_cells": 27,
+    "density": 1.0,
+    "dof_assembled": {
+      "p0da28966": {},
+      "p20f9341e": {},
+      "p8a42785a": {
+        "+z": null
+      }
+    }
+  }
+}

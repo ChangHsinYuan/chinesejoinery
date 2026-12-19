@@ -701,7 +701,7 @@ def plan_move_pieces(mv):
 
 def _build_result(pieces, skel, *, seed, family, mode, min_level, moves, metrics,
                   reports, unit, clearance, max_bridge_cm2, name, stats,
-                  variant=''):
+                  variant='', general_rules=None):
     # 零件本体坐标归一化后给 id（用归一化后的形状算 von Känel 编号）
     bodies = []
     for p in pieces:
@@ -760,6 +760,7 @@ def _build_result(pieces, skel, *, seed, family, mode, min_level, moves, metrics
         id=f'gen-{family}-seed{seed}{variant}',
         name=name or f'{family} generated lock (seed {seed})',
         provenance={'kind': 'generated', **diag},
+        general_rules=general_rules,
     )
     info = {
         'stats': stats,

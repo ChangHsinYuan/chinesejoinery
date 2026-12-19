@@ -1,0 +1,46 @@
+{
+  "id": "gen-free-seed0-3x3x3-k2-proper",
+  "name": "free-form box 3x3x3 proper level-2 lock, 2 pieces (seed 0)",
+  "unit_mm": 10.0,
+  "clearance_mm": 0.15,
+  "pieces": [
+    {
+      "step": "step1",
+      "piece": "pc5311c13",
+      "file": "step1_pc5311c13.stl",
+      "voxels": 9,
+      "size_mm": [
+        29.7,
+        29.7,
+        29.7
+      ],
+      "tris": 204,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 8.44,
+      "bed_contact_cm2": 4.821,
+      "bridge_cm2": 0.97,
+      "long_axis": "x",
+      "roll_deg": 0
+    },
+    {
+      "step": "step2",
+      "piece": "pcff6b233",
+      "file": "step2_pcff6b233.stl",
+      "voxels": 15,
+      "size_mm": [
+        29.7,
+        29.7,
+        29.7
+      ],
+      "tris": 408,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 14.23,
+      "bed_contact_cm2": 6.821,
+      "bridge_cm2": 1.94,
+      "long_axis": "x",
+      "roll_deg": 180
+    }
+  ]
+}
