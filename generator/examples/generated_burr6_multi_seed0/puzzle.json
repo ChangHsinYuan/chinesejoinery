@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1",
+  "schema_version": "0.2",
   "id": "gen-burr6-seed0-multi",
   "name": "burr6 generated lock (seed 0)",
   "provenance": {
@@ -120,7 +120,7 @@
         "bed_contact_cm2": 9.731,
         "bridge_cm2": 0.0,
         "long_axis": "y",
-        "roll_deg": 90
+        "roll_deg": 0
       },
       "1008": {
         "voxels": 15,

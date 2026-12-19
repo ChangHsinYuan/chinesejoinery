@@ -95,6 +95,84 @@ def puzzle_to_xmpuzzle(puzzle, path):
     write_xmpuzzle(pieces, union, path)
 
 
+_VOXEL_RE = re.compile(r'<voxel\s+([^>]*?)>([^<]*)</voxel>', re.S)
+_ATTR_RE = re.compile(r'(\w+)="([^"]*)"')
+_PROBLEM_RE = re.compile(r'<problem\b([^>]*)>(.*?)</problem>', re.S)
+_SHAPE_USE_RE = re.compile(r'<shape\b([^>]*)/>')
+_RESULT_RE = re.compile(r'<result\s+id="(\d+)"\s*/>')
+
+
+def _voxel_cells(dims, text, what):
+    """BurrTools 的体素串 → 实心格坐标（voxel.cpp:784 的扫描）。
+
+    编号 x + sx*(y + sy*z)；'#' 实心、'_' 空、'+' 可变（hidden void，我们建模不了），
+    数字是给上一格叠颜色号，不占格位。
+    """
+    sx, sy, sz = dims
+    out = []
+    idx = 0
+    for ch in text:
+        if ch == '#':
+            out.append((idx % sx, (idx // sx) % sy, idx // (sx * sy)))
+            idx += 1
+        elif ch in '_+':
+            idx += 1
+            if ch == '+':
+                raise NotImplementedError(f'{what} 含可变格 "+"，本读取器不支持')
+        elif ch.isdigit():
+            continue
+        elif ch.isspace():
+            continue
+        else:
+            raise NotImplementedError(f'{what} 体素串里有无法识别的字符 {ch!r}')
+    if idx != sx * sy * sz:
+        raise ValueError(f'{what}: 体素串给了 {idx} 格，包围盒要 {sx * sy * sz} 格')
+    return out
+
+
+def read_xmpuzzle(path):
+    """读 .xmpuzzle 的第一个 problem → (pieces, region)。
+
+    BurrTools 保存时把每件写在**拼装位置**上、并且都套在 result 的同一个包围盒里，
+    所以拼好的坐标直接可用；是否严丝合缝铺满 region 由调用方自己校验。
+    只吃立方网格 + '#'/'_' 体素串 + `<shape id count/>` 用料：遇到可变格 '+'、
+    `min/max` 取件范围、多个 problem 都直接抛 NotImplementedError，不猜。
+    """
+    raw = Path(path).read_bytes()
+    if raw[:2] == b'\x1f\x8b':
+        raw = gzip.decompress(raw)
+    text = raw.decode('utf-8', 'replace')
+    tag = re.search(r'<gridType\b[^>]*>', text)
+    if tag:
+        kv = dict(_ATTR_RE.findall(tag.group(0)))
+        if int(kv.get('type', '0')) != 0:
+            raise NotImplementedError('only cube grids are supported')
+    shapes = []
+    for attrs, body in _VOXEL_RE.findall(text):
+        kv = dict(_ATTR_RE.findall(attrs))
+        if int(kv.get('type', '0')) != 0:
+            raise NotImplementedError('only cube-grid voxel shapes are supported')
+        dims = (int(kv['x']), int(kv['y']), int(kv['z']))
+        shapes.append(_voxel_cells(dims, body, kv.get('name', f'shape {len(shapes)}')))
+    probs = _PROBLEM_RE.findall(text)
+    if len(probs) != 1:
+        raise NotImplementedError(f'期望 1 个 problem，实际 {len(probs)} 个')
+    pieces, region = [], None
+    for attrs, body in probs:
+        for use in _SHAPE_USE_RE.findall(body):
+            kv = dict(_ATTR_RE.findall(use))
+            if 'min' in kv or 'max' in kv:
+                raise NotImplementedError('用料写法 min/max 暂不支持')
+            cnt = int(kv.get('count', '1'))
+            pieces.extend(shapes[int(kv['id'])] for _ in range(cnt))
+        m = _RESULT_RE.search(body)
+        if m:
+            region = shapes[int(m.group(1))]
+    if not pieces or region is None:
+        raise ValueError('problem 里没有 <shape> 用料或没有 <result>')
+    return pieces, region
+
+
 def find_burrtxt(explicit=None):
     """按 explicit → 环境变量 BURRTOOLS_EXE → .tools/burrtools → PATH 的顺序找 burrTxt。"""
     candidates = []

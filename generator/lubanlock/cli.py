@@ -20,7 +20,7 @@ from .exporter import (
 )
 from .fastsolver import BitSolver
 from .generator import FAMILY_BURR6, FAMILY_BURR9, FAMILY_BURR10, FAMILY_BURR11, generate_puzzle
-from .nrod import KNOWN_RODS, ROUTES, generate_nrod
+from .nrod import KNOWN_RODS, MOVES_MODES, ROUTES, generate_nrod
 from .pieces import is_connected
 from .printability import piece_report, printability_ok
 from .puzzle import assembled_cells, load_puzzle, validate_puzzle, write_puzzle
@@ -82,6 +82,8 @@ def cmd_gen(args):
         bad = _nrod_unsupported(args)
         if args.min_piece_cells is not None and args.rods in KNOWN_RODS:
             bad = bad + ['--min-piece-cells']
+        if args.moves != 'strict' and args.rods in KNOWN_RODS:
+            bad = bad + ['--moves']
         if bad:
             print(f'--rods 路线不支持这些开关：{" ".join(bad)}'
                   '（通用 N 杆只做 keyed + level=1，预算用 --time-limit 控制；'
@@ -93,7 +95,7 @@ def cmd_gen(args):
                 time_limit=args.time_limit,
                 require_unique=(False if args.no_unique else
                                 True if args.unique else None),
-                min_piece_cells=args.min_piece_cells,
+                min_piece_cells=args.min_piece_cells, moves=args.moves,
                 printable=not args.no_printable, unit=args.unit,
                 clearance=args.clearance, max_bridge_cm2=args.max_bridge_cm2,
                 name=args.name, verbose=args.verbose)
@@ -104,6 +106,9 @@ def cmd_gen(args):
         if args.min_piece_cells is not None:
             print('--min-piece-cells 只对 --rods 通用路线生效，'
                   '库内零件族（burr6/9/10/11）的杆本来就是整根 2×2 断面')
+            return 2
+        if args.moves != 'strict':
+            print('--moves 只对 --rods 通用路线生效，库内零件族走 generate_puzzle 自己的计划')
             return 2
         llm_config = _llm_config_from_args(args) if args.planner == 'llm' else None
         try:
@@ -161,6 +166,15 @@ def cmd_gen(args):
     print(f'  求解：level={sol["level"]}  n_optimal={sol["n_optimal"]}  最优步：{opt}')
     eo = sol['escape_orders']
     print(f'  逃逸拆解：{eo["count"]} 序列 / {eo["piece_order_count"]} 零件顺序')
+    general = sol.get('general') or {}
+    if general:
+        verdict = {'ok': '拆得完', 'stuck': '拆不完', 'budget': '预算内未判定'}.get(
+            general.get('status'), general.get('status'))
+        extra = ''
+        if general.get('status') == 'ok':
+            extra = (f'：板上 {general["moves"]} 步 / 含组内 {general["total_moves"]} 步，'
+                     f'一步最多同动 {general["max_group"]} 件')
+        print(f'  BurrTools 口径（组移动+分裂）：{verdict}{extra}')
     tot = prov['generation']['total']
     print(f'  生成统计：plans={tot["plans"]} feasible={tot["feasible_plans"]} '
           f'completions={tot["completions"]} evaluated={tot["evaluated"]} '
@@ -176,6 +190,10 @@ def cmd_gen(args):
         else:
             uniq_note = '未要求（--rods 13 杆起默认，加 --unique 强制要求）'
     print('  唯一装配：' + uniq_note)
+    moves_mode = prov['generation'].get('moves', 'strict')
+    print('  拆解口径：' + ('单件（v1.0 规则，每步只动一件）' if moves_mode == 'strict'
+                        else '组移动（BurrTools 规则，一步可同时带多件）'
+                             + ('，显式 --moves group' if args.rods is not None else '')))
     cells_floor = prov['generation'].get('min_piece_cells')
     if cells_floor is not None:
         sizes = prov['generation'].get('sizes') or []
@@ -312,6 +330,9 @@ def cmd_export(args):
             print(f'    {rec["step"]:<6} {rec["piece"]:<10} '
                   f'{rec["size_mm"][0]:.1f}×{rec["size_mm"][1]:.1f}×{rec["size_mm"][2]:.1f} mm  '
                   f'桥接 {rec["bridge_cm2"]:.2f} cm²  床面 {rec["bed_contact_cm2"]:.2f} cm²')
+        warn = res['report'].get('assembly_warning')
+        if warn:
+            print(f'    告警：{warn}')
     if do_assembled:
         path = os.path.join(outdir, 'assembled.stl')
         info = export_assembled_stl(puzzle, path, unit=args.unit, clearance=args.clearance)
@@ -337,8 +358,9 @@ def cmd_export(args):
         except ImportError as exc:
             print(f'  GIF 导出失败：{exc}')
             return 1
+        turns = f'，转动步 {info["n_turns"]} 个' if info.get('n_turns') else ''
         print(f'  GIF：{path}（{info["n_frames"]} 帧，拼装顺序 '
-              f'{" → ".join(info["order"])}，{info["size_bytes"] / 1024:.0f} KB）')
+              f'{" → ".join(info["order"])}{turns}，{info["size_bytes"] / 1024:.0f} KB）')
     print('导出完成。')
     return 0
 
@@ -375,6 +397,11 @@ def build_parser():
     g.add_argument('--min-piece-cells', type=int, default=None,
                    help='--rods 路线的单件最少格数门槛，小于它的候选直接拒收（默认 4 = 一整个 '
                         '2×2 断面，0 关闭；库内零件族不适用）')
+    g.add_argument('--moves', choices=list(MOVES_MODES), default='strict',
+                   help='--rods 路线的拆解口径：strict = v1.0 单件口径（每步只动一件、'
+                        '要求第一件单独脱出）；group = BurrTools 口径（一步可同时带多件、'
+                        '目标是分裂后两半各自递归）。注意与 --multi 不同：--multi 只管'
+                        '库内零件族的计划采样，--moves 管通用路线的复评判据')
     g.add_argument('--no-printable', action='store_true', help='不做可打印性过滤')
     g.add_argument('--max-bridge-cm2', type=float, default=None,
                    help='单件桥接面积上限（cm²）；不传则六/九/十/十一杆用 0，通用 N 杆只记录实测值')

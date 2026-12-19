@@ -32,7 +32,7 @@
 
 ## 1. 零件在磁盘上长什么样
 
-`examples/generated_seed0/puzzle.json` 顶层八个键：
+`examples/generated_seed0/puzzle.json` 顶层九个键：
 
 ```
 schema_version, id, name, provenance, box, pieces, assembled, solution, labels
@@ -46,9 +46,9 @@ assembled[0] = {"piece": "1", "rotation": "identity", "translation": [3, 0, 2]}
 ```
 
 - `pieces[i]['cells']`：**零件自己的局部坐标**，从 (0,0,0) 起数它占了哪几格。这就是打印出来的那根东西。
-- `assembled[i]`：这根怎么摆回盒子里——先转（本族全是 `identity`，即不转）再平移。
+- `assembled[i]`：这根怎么摆回盒子里——先按 `rotation` 转，再平移 `translation`。`rotation` 有三种写法（schema v0.2）：`"identity"`（不转，现有 12 个示例全是它）、3×3 整数矩阵（行主序，每行每列恰一个 ±1 且行列式 +1，即 24 个真旋转之一）、或 0..23 朝向编号（`pieces.ROTATIONS24` 下标，0 = `"identity"`）。镜像矩阵会被拒。
 
-`assembled_cells(puzzle)`（`puzzle.py:104`）把两者合起来：**全局格 = 局部格 + translation**。六杆实测：
+`assembled_cells(puzzle)`（`puzzle.py:236`）把两者合起来：**全局格 = rotation · 局部格 + translation**。`build_puzzle(..., body_rotations=...)` 还能换一种存法：把零件的本体形状先转一个朝向 C 再归一化写进 `pieces.cells`，`assembled[i].rotation` 写 Cᵀ（逆）、`translation` 补偿回原位置——全局格、`solution`、`labels` 与下游导出（STL / report.json / 整锁 STL / GIF）逐字节不变，有测试钉住（`tests/test_puzzle_schema.py::TestRotationV02`、`tests/test_export_pose.py::TestRotatedStorageExport`）。六杆实测：
 
 | 件 | id | 格数 |
 |---|---|---|
@@ -294,6 +294,8 @@ GIF 要的是**拼装**，所以把拆解倒过来放。`_assembly_steps`（`exp
 | `lubanlock/assembler.py` | 装配（精确覆盖） | **照它的思路写**：位掩码、DLX/Algorithm X、镜像去重条件、同形件互换 |
 | `lubanlock/solver.py` | 拆解（集合版，可读优先） | 思路同源（都写明白是抄 Bill Cutler），但**只搬了"单件移动"那一半**，见 §10.2 |
 | `lubanlock/fastsolver.py` | 拆解（位掩码版，快） | 同上 |
+| `lubanlock/disasm.py` | 拆解 v2 内核：组移动 / case 99 合并 / 分裂递归 / case 3 换朝向 | **照它的 `movementAnalysator_c` + `disassembler_0_c` 重建**，口径开关见 §10.2 与 §10.6；`Rules.strict()` 退回 v1.0 语义 |
+| `lubanlock/pieces.py` | 体素几何：24 真旋转、90° 整转、扫掠格集合 | 判据对齐 `rotationgeometry.cpp`，见 §10.6 |
 | `lubanlock/burrtools.py` | 导出 `.xmpuzzle` + 起子进程跑 `burrTxt.exe` | GPL-3.0，只跨进程调用，不链接进核心 |
 
 - **不复用其代码的原因**：GPL-3.0 传染（项目定位是代码 MIT/Apache、数据 CC-BY/CC0）；它的 CLI 没有生成选项，"生成"能力是零件库枚举而非端到端发明新骨架；我们要的产物（`puzzle.json`、可打印性指标、3mf 工程、GIF）它不产。详见 [DESIGN.md](DESIGN.md) 的"BurrTools 能不能自己生成"一节。
@@ -315,13 +317,13 @@ GIF 要的是**拼装**，所以把拆解倒过来放。`_assembly_steps`（`exp
 
 核心是 `movementAnalysator_c::find()` 这个状态机（`movementanalysator.cpp:767`，主体 `:775-905`），它从一个状态生成的后继分五类：
 
-| case | 行 | 注释原文 | 我们有没有 |
+| case | 行 | 注释原文 | v2 内核（`disasm.py`）有没有 |
 |---|---|---|---|
-| 0 | 775-776 | "check, if a single piece can be removed" | 有，这就是我们的全部 |
-| 1 | 790-791 | "check, if a group of pieces can be removed" | **没有** |
+| 0 | 775-776 | "check, if a single piece can be removed" | 有，v1.0 口径的全部 |
+| 1 | 790-791 | "check, if a group of pieces can be removed" | 有，开关 `groups`（`Board.moves` 里"撞上进组"的循环） |
 | 2 | 806-808 | "check, if pieces can be moved"（`nextstep` 递增） | 有（§4 的 k 格滑） |
-| 99 | 849-860 | "this is a special state that takes the last found node and creates mergers"——把两个已找到的移动合并成一步，条件是两者同方向、同格数 | **没有** |
-| 3 | 881-882 | "rotation moves, only when rotation tables were given" | **没有**（我们只有 6 个轴向平移） |
+| 99 | 849-860 | "this is a special state that takes the last found node and creates mergers"——把两个已找到的移动合并成一步，条件是两者同方向、同格数 | 有，开关 `merge`（`_merge_into`） |
+| 3 | 881-882 | "rotation moves, only when rotation tables were given" | 有，开关 `rotate`（默认关，与它一致）；但只到 PATH_PURE，见 §10.6 |
 
 "组"是怎么长出来的：`checkmovement(maxPieces, nextstep)`（`:333`）做一次闭包扩散——想把某件推 `nextstep` 格，凡是跟不上这个位移的零件就并进"一起来动"集合，集合超过 `maxPieces` 就判这个方向作废。case 0 传 `maxPieces=1`（只许单件），case 1/2 传 `next_pn/2`（最多带动一半零件，不然等于整体平移没意义）。位移矩阵在 `prepare()`（`:48`）里过一遍 Roy–Floyd–Warshall 传递闭包（`:78` 调 `closureFull()`，`:235`，带 AVX-512/AVX2/NEON kernel）。
 
@@ -351,3 +353,42 @@ GIF 要的是**拼装**，所以把拆解倒过来放。`_assembly_steps`（`exp
 于是：**我们 `solution.level` 是"只许单件平移"这个受限规则下的答案，是它口径的上界，可能偏大**；而且严格复评里的 `not_disassemblable` 也可能是这么来的——不是锁真拆不开，是我们的模型不允许那一步。
 
 所以 §10 开头那三个 level 相同只能说明：**我们生成的这类 2×2×L 杆件锁，组移动和旋转这两条支路暂时没被用上**，不能当成"两套求解器等价"。反过来，如果哪天出现"它判可拆、我们判不可拆"，第一嫌疑就是这个口径差，而不是我们的求解器有 bug。
+
+### 10.6 转动那一步的几何到底怎么判（case 3）
+
+`Rules(rotate=True, turn_play=p)` 打开后多出来的后继，判据逐条对得上上游源码（行号来自 `.tools/bt_repo`，99d0b0e）：
+
+- **只枚举 90° 整转**：`movementanalysator.cpp:1465` 只取 quarter turn，180° 与"转了但面内轴没换"的恒等都不在其中。我们 `pieces.QUARTER_TURNS` 每轴两个矩阵（±90°），180° 要走两步。
+- **轴心得过格角或格心**：`movementanalysator.cpp:1481-1483` 把一奇一偶的棱中点轴直接 skip（那种轴把格点集映不到格点集上）。我们 `pieces.pivot_ok` 同一条件，注意两边的奇偶约定相反（我们格心为奇数）。
+- **间隙怎么进判据**：`rotationgeometry.cpp:204` 的 `half(0.5 * (1.0 - model.play))`——动、静两个方格各内缩 play/2，所以相邻两格的分离间距恰好是 play。我们 `_clearance_at` 同式。
+- **play=0 的处理是反的**：`rotationgeometry.cpp:218` 直接拒绝 play=0（"Without play the cubes touch at the start pose… undecided. Real pieces always have play"）；我们接受 play=0，把"证不出分离"按挡处理。于是 play=0 时我们只会比它更保守。
+- **判整段路径不是判终点**：`:746` 的 `hitRange = √2(1−play)+shift+1e-6` 先剔除不可能的格对，`:330` `certifySegment` 再用 Lipschitz 区间认证——中点量到间距 cl 就证明 `(θ−cl/L, θ+cl/L)` 整段安全，两头继续二分，步长小于 `MIN_DISPLACEMENT=1e-7` 还证不出就按挡处理（它的 PATH_UNDECIDED）。我们 `pieces._arc_clears` 同法，`lip` 故意取大（`2ρ+σ+2·half`，比推出的界松），所以偏保守。
+- **路线族只有一个**：`rotationgeometry.h:248-252` 列了 PATH_PURE / PATH_WIGGLE / PATH_SLIDE / PATH_PLANNED / PATH_RAMP，只有纯轴向平移被排除；上游给 `AAA_most_rotations` 用的正是带 planner 的 ROTATION_BALANCED，外加倒角 bevel。我们只有 PATH_PURE 且不建模倒角 → **放行的一定能转，拒了的不一定真不能转**，绝不声称与 `burrTxt -R` 等价。
+
+实测出来的几条（`tests/test_pieces.py::TestQuarterTurnGeometry`、`tests/test_disasm.py::TestRotation` 钉着）：
+
+- 单格扫掠格数：绕自家格心 play 0 / 0.03 / 0.2 → **9 / 5 / 1** 格；绕格角 → **12 / 4 / 2** 格。读法：play≈0.03 的打印件在满填的格阵里根本转不动，必须有空腔。
+- 满填小盒子确实零转动：2×2×2 奇偶分块死锁例，play 0 / 0.03 / 0.2 / 0.5 下 root 状态合法转动都是 **0 步**；随机搜到的三副"单件口径彻底动不了"的 4 件例在 play=0.2 下是 1 / 2 / 0 步。
+- 手搓场景（一根 3 格杆被 14 格笼子六向封死）root 合法转动数随 play 的阶梯：**0.05→0、0.08→2、0.18→4、0.21→8、0.29→10、0.34→12、0.41→14、0.43→17**。机关在 z=1 那层：挡 ±y 用的是 `(0,-1,0)` 和 `(0,1,2)`，而转动需要的是 `(0,±1,1)`、`(0,1,0)`、`(0,-1,2)`——平移要一整条直廊，转动只要一个拐角。
+- 审计的代价：该场景 BFS 到 400 个状态会产出 **60646 步转动**，按相对位形去重仍有 56866 种（杆每挪一格都算一种），逐步连续采样复核 25 ms 一步 ≈ 8 分钟；测试因此把预算压到 120 状态（410 步、6.4 秒），机关在前几十个状态里就走完了。
+
+`AAA_most_rotations`（BurrTools 自带样例，3 件 56 格）上的 play 阶梯：0.03 → `7.5`（12 步含 4 次转动，4.5s）、0.1 → `6.4`（4/10）、0.2 → `2.3`（2/5，1.0s）、0.3 → `2.3`（2/5）；关掉 rotate 则 strict / group / group+merge 三种口径都判拆不开，与 `burrTxt -d -q` 报的 `0 solutions` 一致。上游在同一副锁上用 `model={play 0.081, bevel 0.032}` + ROTATION_BALANCED 得到 `2.3` + 2 次转动——**数字相同、口径不同**（它多了 planner 路线族和倒角），别拿这条当等价证明。
+
+**这套交叉校验救回过一次真 bug**：`pieces._arc_distance`（照抄 `quarterArcDistance`）把负转向的弧终点写成了 `-mv` 而非 `-mu`，于是负转向里靠近落点的候选格被"太远"提前剔除，扫掠集不再覆盖真实侵入格（实测反例：单格 axis=0 轴过 `y=2.5 z=1.5`、sense=−1、play=0.5 漏 `(0,1,3)`）——引擎会放行一步真会撞的转动。抓它的办法就是让两套完全不相干的算法对拍：`tests/ref_geometry.py` 用多边形裁剪 + 角度采样算真实侵入格，断言"采样得到的必须被声明的覆盖"。参考实现自己也曾错：`turn_is_clear` 起初不按沿轴坐标分层，把不同层的格对判成碰撞。
+
+### 10.7 转动步怎么画进拼装动画
+
+BurrTools 只算「能不能拆」，不出动画；动画是我们自己的产物，所以转动步的画法要自己定，但**必须与内核的语义同解**：
+
+- **位形是 `(r, off)`，不是「一块网格 + 一个平移」**。`_assembly_steps` 沿拆解序列记账每件的朝向编号 `r` 与偏移 `off`，倒放时转动步写成 `r_from = 拆解后的朝向`、`r_to = 拆解前的朝向`、`sense` 取反。网格一律按「该朝向的格集合」重建（`disasm._orientations` → `printability.eroded_grid`），不是把装配态的网格硬转——`eroded_grid` 对同一形状的三个朝向给出同样的 60 三角 / 32 唯一顶点，所以两条路在端点等价，但重建这条路不需要证明这一点。
+- **中途帧是绕固定轴的纯转**：`_turn_matrix(axis, e·sense·π/2)` 在 `e=1` 与 `pieces.QUARTER_TURNS[axis][sense]` 逐元素相等（`TestTurnMatrix`），轴线上任一点取 `pivot2·unit/2`，沿轴分量恒等。转动时**平移量不变**——`drel` 只是「换朝向后锚点约定变了」的记账，不是真的有一段平移，所以动画里件不会边转边飘。
+- **转轴要加件当时的偏移**：`_turns_for` 的 `pivot2` 写在**未平移的 base 帧**上（源码注释原话「`pivot2`、`end_mask`、`swept_mask` 都写在 base 帧（未平移），运行时按 state 的偏移 shift」），所以动画里的真实转轴是 `pivot2·unit/2 + 转动那一刻的偏移`。漏加这一项，「先滑后转」的件在转动结束那一帧会整体偏掉；沿转轴方向滑还看不出来（转轴沿自身平移不改变旋转结果），实测必须用垂直方向：TURN_SCENE 的转轴是 x，先 +x 滑一格再转两种公式都闭合，先 +z（或 +y）滑一格再转，旧公式 32 个顶点全不闭合、新公式闭合（`TestTurnReversal.test_pivot_follows_prior_slide`）。
+- **闭合是逐顶点验的，而且验三层**：格集合一层（`turn_cells` 正转再逆转复原，`test_cell_closure_back_and_forth`）、刚体网格一层（把起点网格转到 `e=1`，唯一顶点集合与「目标朝向网格 + 目标偏移」逐点相等，`test_vertex_closure`，60 三角 / 32 顶点）、渲染器组合一层（照 `export_gif` 的「归零网格 + `from+origin` 摆位 + 绕 pivot 纯转」原样复算，`test_renderer_frame_closure`）。不闭合就会在转动结束那一帧跳一下。
+- **`eroded_grid` 只在非负坐标上有定义**（切点轴从 0 起算）：同一根 y 向 3 格杆锚在原点是 60 三角 / 32 顶点，锚到 `(0,-1,1)` 变成 36 三角 / 20 顶点——静默少画格子。现在直接抛 `ValueError`（`TestErodedGridDomain`）。渲染路径的对策是**需要时才归零**（`exporter._anchor_at_origin`）：已经非负的件原样返回 `origin = 0`，只有负坐标件才平移到最小角、再把 `origin = 最小角·unit` 加进摆放偏移，`pivot2` 与网格走同一个 `origin`。
+- **为什么不能无条件归零**：`grid_to_tris` 迭代的是 `filled` 这个 set，格子索引一变三角形顺序就变，而旧版 `print_pose` 用浮点求和的 `(bed, −bridge, k)` 精确比 `max`——物理上完全等分的滚转只差 ~1e-12 的累加噪声，会随格子顺序翻档（实测 `generated_burr12_seed0/pe09007da` 2×2×2 立方件四个滚转 bed 全是 288.09、bridge 全是 97.0，归零后 `roll_deg` 90→270；抽 26 件 4 件翻档；实心 2×2×3 杆平移三次得 270/90/180）。#51 已从根上修掉：床面 / 桥接按 `_POSE_AREA_EPS = 1e-6` mm² 容差比较（实测相邻两档真实姿态最小面积差 0.09 mm²，`generated_burr12_seed0/p06d7e6d9` 的 576.18 vs 576.27），先筛床面在容差内最大、再筛桥接在容差内最小、并列取最小滚转 k（参考件 824 的 0°/90° 等分落到 0°，旧根报告挑到 90°；975 的 180°/270° 落到 180°），`TestPrintPoseTieBreaking` 钉住。所以现在「需要时才归零」的理由只剩入库 STL / 整锁 STL 逐字节稳定（非负件原样返回、三角顺序与坐标不动）——负坐标件与平移后的同形件姿态已经一致。
+- **归零这条路是逐件验过的**：入库 11 把锁 102 件里 99 件最小角非零，「直接建网格」与「归零建网格 + 加回 origin」的唯一顶点集合 0 处不一致；整场景平移一格后 GIF 逐字节不变（`TestTurnGif.test_scene_translation_renders_identically`，同时钉住「负坐标能画」和「转轴跟着件走」）。
+- **取景框仍按装配包围盒算**（沿用 v1.0 的 `bounds`），转动扫出盒外的那部分被裁在画面外。这是刻意的：改包围盒会动到所有入库 GIF 的像素，而「不破坏现有产物」是这次重构的硬条件（`TestTurnGif.test_shipped_gif_reproduces_byte_for_byte` 逐字节比对 `generated_burr6_multi_seed0/assembly.gif`）。
+- **转动通道不静默通过**：`export_stl` 先 `count_turn_steps(puzzle)` 数一遍序列里的转动步（`provenance.plan_moves` 优先，否则 `solution.general.steps`），非零才在 `report.json` 顶层写 `assembly_turn_steps` / `assembly_warning`，CLI 在逐件表格后补一行告警。理由是口径不覆盖：`piece_report` 给的是尺寸 / 体积 / 桥接 / 床面，全部只描述**件自身的几何和它跟打印床的关系**，压根没有「这件能在笼子里转起来」这一项——转动可行性是内核按 `turn_play` 认证的**装配态扫掠**，侵蚀掉 0.15 mm 之后还剩多少转动余量没人验过，所以宁可出声，不默认它没事。没有转动步时两个键一个都不写，入库的 `report.json` 因此逐字节不变（`TestTurnPrintabilityWarning`）。
+- **产物零改动是实测出来的，不是推出来的**：11 个示例 × 5 张预览图逐字节比对，49 张相同、6 张不同，6 张全在 `03_parts_overview.png` 的页脚一行（「阈值 0，无支撑可打印」vs 入库的「可直接切片打印」）；用 `git archive HEAD` 取出重构前的代码重渲，复现情况一模一样（5/11 相同），说明这 6 张是 `0d38ebb` 改了文案没重渲留下的陈旧图，与本次改动无关。#51 重导时 9 张 03 预览随姿态更新重渲，剩下 2 张（`generated_seed0`、`generated_burr11_seed0`）也顺手重渲补上页脚——这两张只差页脚一行（像素差包围盒 18 px 高），同目录其余 4 张预览逐字节不变；11/11 页脚已统一。
+
+

@@ -281,11 +281,39 @@
 
 ### 动态拆装（状态图可达性）
 
-- 规则第一版写死：拆装只允许轴向平移，一次只动一根。
+两套口径并存、互不覆盖：`lubanlock/solver.py` 是 v1.0 那套严格口径（入库的 11 把锁的 level
+就钉在它上面），`lubanlock/disasm.py` 是照 BurrTools 拆解模型重建的 v2 内核。
+
+**口径 A：严格单件（v1.0，默认）**
+
 - 状态 s = (x_1,…,x_n) ∈ Z^(3n)；固定一根在原点去掉整体平移。合法状态 = 两两不干涉。
-- 一步（宏步）：选一根 i、轴 a、整数步 k，x_i ← x_i + k·e_a，路径上每个中间整数位移都合法（格点单位立方体逐整数位移检查即可）。与 BurrTools `moves_text` / level 口径一致。
+- 一步（宏步）：选一根 i、轴 a、整数步 k，x_i ← x_i + k·e_a，路径上每个中间整数位移都合法（格点单位立方体逐整数位移检查即可）。
 - 脱出（escape）：某根可沿某轴无碰撞平移任意远。完整拆解 = 按序脱出所有零件。
 - 判定量：可解；level = 到第一次有零件脱出的最短宏步数；解的数量（模对称与同形零件互换）；拆解树。
+- `Rules.strict()` 就是这套语义。`tests/test_disasm.py::TestStrictParity` 逐示例比对，
+  保证 v2 内核给出的 level / n_optimal 与 `solve_level` 一项不差。
+
+**口径 B：BurrTools 拆解模型（`Rules()`，可选）**
+
+- case 2 组移动：一步同时带动多件（开关 `groups`，组容量 = 现存件数 × `group_fraction`，默认 0.5，与 BurrTools 同）；
+- case 99 合并：两个互不依赖的同向同距移动并成一步（开关 `merge`）；
+- 目标换成「分裂」：任一件或任一组移出即把问题切成两半，两半各自递归（`goal='separate'`）；
+- case 3 换朝向：一件绕平行于坐标轴的直线转 90°（开关 `rotate`，默认关——BurrTools 的 GUI、CLI、Python 三处也都默认关）。
+
+`moves_text()` 用 BurrTools `separation_c::movesText()` 的记法：`2.3` = 走 2 步后分裂，
+留下的那半再走 3 步；上游省掉末尾的 0，我们打印时不省（`2.3.0.0.0`）。
+
+**case 3 的边界（不写清楚就会被误用）**
+
+- 只枚举 90° 整转、轴必须平行坐标轴、轴心得过格角或格心（一奇一偶的棱中点轴把格点集
+  映不到格点集上，BurrTools 同样 skip）；180° 不单独枚举，得走两步 90°。
+- 合法性判**整段扫掠体**，不是只看终点：动件扫过的格集合与任何他件的占格有交集就拒。
+- 我们的判据相当于 BurrTools 的 **PATH_PURE 单一路线族**（纯绕轴转，中途不许夹带平移）。
+  上游还跑 PATH_WIGGLE / PATH_SLIDE / PATH_PLANNED / PATH_RAMP（边转边挪）并建模倒角 bevel。
+  所以我们只会**多拒**、不会**造假**，也因此不能对外声称与 `burrTxt -R` 等价。
+- `turn_play` = 转动判据里方格的内缩量（1 = 格边长），实测打印件约 0.03。
+  我们接受 play=0（证不出分离就按挡处理）；BurrTools 反过来拒绝 play=0
+  （`rotationgeometry.cpp:218`：真实零件总有间隙，play=0 时起始位形相切判不了）。
 
 ### 自由度约束（“锁”而不是“搭积木”）
 
@@ -321,20 +349,20 @@
 ### 模块（规划）
 
 1. 体素/位掩码表示：每根零件一个 Python int bitmask（盒子加一圈余量展开成格子编号）；平移 = 移位，碰撞 = 按位与。
-2. solver（自研核心）：精确宏步状态图搜索；输出 level、解数量、拆解序列、自由度档案。
+2. solver（自研核心）：精确宏步状态图搜索；输出 level、解数量、拆解序列、自由度档案。两套口径并存——`solver.py` / `fastsolver.py` 是 v1.0 的严格单件平移，`disasm.py` 是照 BurrTools 重建的 v2 内核（组移动 / 合并 / 分裂递归 / 绕轴 90° 换朝向），`Rules.strict()` 把 v2 退回 v1.0 语义以便逐示例对拍。
 3. 规范化：零件形状模 24 旋转求 canonical（手性镜像算另一个零件）；谜题模盒子对称 + 同形零件互换去重，稳定 ID（哈希）。
 4. generator：零件库 → 静态约束筛选 → 精确求解器 → 输出带标签条目。
 5. export：puzzle.json / STL / 3mf / gif（复用 `../` 的 0.15 mm 侵蚀与切片管线）。
 6. 外部 oracle（可选）：BurrTools（GPL-3.0，仅通过 CLI / `.xmpuzzle` 文件或独立进程调用，不链接进核心代码）。
 
-### puzzle.json 字段（v0.1，实现于 `lubanlock/puzzle.py`）
+### puzzle.json 字段（v0.2，实现于 `lubanlock/puzzle.py`）
 
-- `schema_version`: `"0.1"`
+- `schema_version`: `"0.2"`
 - `id`, `name`, `provenance`（classic / generated：seed、generator_version、family、skeleton、mode、plan_moves、generation 统计、printability）
 - `pieces`: `[{id, cells: [[x,y,z], …]}]`（本体坐标，最小角归零）
 - `box`: `{dims: [W,D,H]}`
-- `assembled`: `[{piece, rotation: "identity", translation: [tx,ty,tz]}]`（v0.1 仅 identity 旋转）
-- `solution`: `{level, n_optimal, optimal_moves: [{piece, direction, steps}], escape_orders: {count, piece_order_count, example}}`
+- `assembled`: `[{piece, rotation, translation: [tx,ty,tz]}]`（v0.2：`rotation` 可写 `"identity"`（缺省）、3×3 真旋转矩阵（行主序，每行每列恰一个 ±1 且 det=+1）或 0..23 朝向 id（`ROTATIONS24` 下标，0 = identity）；全局格 = R·cells + translation，镜像矩阵拒绝。现有 12 个示例全是 `"identity"`。`build_puzzle(..., body_rotations=)` 可先把本体形状转朝向 C 再存、装配朝向写 Cᵀ 并补偿平移，全局格与 `solution` / `labels` / STL / report.json / 整锁 STL / GIF 逐字节不变）
+- `solution`: `{level, n_optimal, optimal_moves: [{piece, direction, steps}], escape_orders: {count, piece_order_count, example}, general: {rules, complete, status, moves_text, steps, tree}}`（`general` 是 v2 内核的 BurrTools 口径复算，`rules` 记 `groups/merge/rotate/goal/group_fraction`；由 `puzzle.py:_general_summary` 写入，现有 11 把入库锁导出早于该字段，还没有它。`general.steps` 里的转动步额外带 `turn: [{piece, r_from, r_to, axis, axis_index, sense, pivot2, drel}]`，`pivot2` 是轴线上一点的二倍格坐标；`_general_summary` 目前固定 `Rules()`（`rotate=False`），所以还写不出这种步骤，但 `export_gif` 已经能按它画转动，见 [USAGE.md](USAGE.md)「GIF 会画转动」）
 - `labels`: `{n_cells, density, dof_assembled: {piece: {方向: 最大滑格数或 null(脱出)}}}`
 
 ### CLI（实现于 `lubanlock/cli.py`，`python -m lubanlock`，在 `generator/` 目录下运行）
@@ -348,7 +376,7 @@ python -m lubanlock verify examples/generated_seed0/puzzle.json [--oracle]
 python -m lubanlock export examples/generated_seed0/puzzle.json --outdir out --stl --assembled --3mf --gif
 ```
 
-- `gen` 选项：`--seed --family {burr6,burr9,burr10,burr11} --rods N --route {auto,structured,free} --time-limit --verbose --out --level --mode {keyed,proper,any} --no-unique --unique --min-piece-cells --no-printable --max-bridge-cm2 --pre-moves --max-attempts --max-depth --max-states --allow-empty --multi --max-group --completion {random,search} --search-nodes --planner {random,llm} --llm-base-url --llm-api-key --llm-model --llm-timeout --llm-temperature --unit --clearance --name`（`--family` 与 `--rods` 互斥，`--unique` 与 `--no-unique` 互斥；`--rods` 为内置杆数时直接分发，其余杆数只吃 `--seed --route --time-limit --verbose --out --no-unique --unique --min-piece-cells --no-printable --unit --clearance --max-bridge-cm2 --name`，给了 `--level/--mode/--completion/--multi/--allow-empty/--planner/--pre-moves/--max-attempts/--max-depth/--max-states/--search-nodes` 会打印不支持清单并返回退出码 2；`--min-piece-cells` 反过来对内置杆数 / `--family` 返回退出码 2）；
+- `gen` 选项：`--seed --family {burr6,burr9,burr10,burr11} --rods N --route {auto,structured,free} --time-limit --verbose --out --level --mode {keyed,proper,any} --no-unique --unique --min-piece-cells --moves {strict,group} --no-printable --max-bridge-cm2 --pre-moves --max-attempts --max-depth --max-states --allow-empty --multi --max-group --completion {random,search} --search-nodes --planner {random,llm} --llm-base-url --llm-api-key --llm-model --llm-timeout --llm-temperature --unit --clearance --name`（`--family` 与 `--rods` 互斥，`--unique` 与 `--no-unique` 互斥；`--rods` 为内置杆数时直接分发，其余杆数只吃 `--seed --route --time-limit --verbose --out --no-unique --unique --min-piece-cells --moves --no-printable --unit --clearance --max-bridge-cm2 --name`，给了 `--level/--mode/--completion/--multi/--allow-empty/--planner/--pre-moves/--max-attempts/--max-depth/--max-states/--search-nodes` 会打印不支持清单并返回退出码 2；`--min-piece-cells` 与 `--moves` 反过来对内置杆数 / `--family` 返回退出码 2。`--moves` 定的是通用路线严格复评用哪套拆解口径（`strict` = v1.0 单件、要求第一件单独脱出；`group` = BurrTools 口径、一步可带多件、目标是分裂后两半各自递归），别和 `--multi` 混：`--multi` 只让库内零件族的**计划采样**出现组步，`--moves` 管的是**复评判据**）；
 - 任意杆数示例：`python -m lubanlock gen --rods 8 --seed 0 --time-limit 60 --out out/burr8.json`（详见 `lubanlock/nrod.py` 一节与 USAGE「任意杆数」）；
 - `planner=llm`：拆解计划由 OpenAI 兼容 `/chat/completions` 大模型给出（环境变量 `LUBANLOCK_LLM_BASE_URL` / `LUBANLOCK_LLM_API_KEY` / `LUBANLOCK_LLM_MODEL`，或上面 `--llm-*` 参数；缺 `LUBANLOCK_LLM_*` 时兜底 `OPENAI_BASE_URL` / `OPENAI_API_KEY`）。模型只输出 `{"moves":[...]}`，本地用与随机计划相同的弧一致性传播 + 连通剪枝校验，失败原因回传模型重试（`lubanlock/llm_planner.py`）；
 - `export` 不给格式默认 STL+3mf；`--assembled` 额外写整锁装配态 `assembled.stl`；`--template none` 写纯几何 3mf；`--all` 全出（分件 STL / 整锁 STL / 3mf / GIF）；GIF 需 numpy + Pillow；
@@ -419,11 +447,11 @@ python -u scripts/export_best8.py free 21 1 examples/generated_burr8_route2_seed
 - **预算与可复现**：局部搜索每轮预算是纯步数（`steps=1500, restarts=1`），墙上时间只在候选/阶段之间生效；`solve_assemblies` 新增 `deadline=` 参数（到点抛 `EnumerationTimeout`，因为「没枚举完」判不了唯一），`_full_disassembly_plan` 每解一步查一次。于是 12 杆 `--time-limit 60` 实测 60.1 秒退出（重写前会拖到 148 秒以上），同一 seed 命中即逐字节可复现（仅 `provenance.generation.time_s` 会变）。
 - **装配器重写（本次的地基）**：`solve_assemblies` 改为位掩码增量 DFS——`by_cell[pi][b]` 记「件 pi 的摆法 li 盖住格 b」、`bad[pi]` 增量累计被已盖格挡掉的摆法，选未覆盖格退化成按位与 + `bit_count`；canonical 去重从「先穷举再过滤」改成搜索过程中直接判重，`limit` 才真能提前止损。8 个已入库示例的原始方案多重集与旧实现完全一致，速度 4–6 倍；burr11 例的唯一装配穷尽 3.1 秒（旧实现报 4.2–8.7 秒/候选、`search` 补全路径曾跑到 8 分钟未完成）。
 - **实测**：见 [DESIGN.md](DESIGN.md) 「三、通用 N 杆路线」的表。要点（都是当前默认：`route=auto`、唯一装配按杆数自动、`min_piece_cells=4`）：4 / 5 / 7 / 8 杆 seed 0–3 共 16 跑全部命中，0.2–6.3 秒，最小件 5–15 格，门槛一个候选都没刷掉；6 / 9 / 10 / 11 杆走分发（0.12–5.6 秒，逐字节等价）；12 杆默认（仍要求唯一装配）seed 0 / 1 在 120 秒内未命中（单候选复评 8–48 秒），`--no-unique` 后 seed 0–3 用 9.0–14.7 秒 4/4 命中（`5×5×5` / split `4+4+4` / 完整拆解 12–14 步 / 最大桥接 2.91 / 最小件 4–6 格），门槛把原来 seed 1 那件 1 格的刷成了 6 格的另一把；13 / 14 / 15 杆 seed 0–3 命中率 4/4、4/4、3/4（13 杆 16.9–41.3 秒、14 杆 7.4–29.5 秒、15 杆 27.5–92.1 秒，全部 6×6×6），拒收几乎全是 `not_disassemblable`（13 杆 seed 0 的 38 个候选拆解深度直方图 `{1: 26, 2: 10, 3: 1, 4: 1}`，那是门槛之前的扫描）；门槛加进来之后命中率一档没掉，只是个别 seed 多种几个骨架（13 杆 seed 0 32.3 → 41.3 秒、15 杆 seed 3 47.9 → 92.1 秒）；把 `--unique` 加回去时 13 杆 seed 0/1 用 115 / 140.9 秒命中且零件与 id 逐字段相同、14 杆 seed 1 73.2 秒命中而 seed 0 300 秒未命中（这一档是门槛之前的实测）——即唯一装配只影响耗时，不影响 13 杆能不能出锁。把门槛抬到 12 格时 8 杆 seed 0 在 25 秒内 189 个计划刷掉 46 个 `tiny_piece` 仍出不了锁，说明 4 这个默认值取得是温和的。十二杆 seed 0 与十三杆 seed 2 这两把已导出完整产物（`examples/generated_burr12_seed0/`、`examples/generated_burr13_seed2/`，见效果预览）。
-- **测试**：`tests/test_nrod.py`（29 个）覆盖分发等价、非法参数（含 `min_piece_cells` 负数 / 非整数 / 库内杆数）、structured/free 几何与子句数、生成结果的 `validate_puzzle` 与自由度 / 完整拆解门槛、同 seed 逐字节复现、`require_unique` 按杆数取默认与显式覆盖、`_strict_eval` 的 `tiny_piece` 拒收与 `min_piece_cells=0` 关闭、门槛值进 `strict_cfg` 与 provenance、CLI `--rods` 全链路与冲突开关退出码。全量 `python -m unittest discover -s tests` 122 个（skipped=1）。
+- **测试**：`tests/test_nrod.py`（29 个）覆盖分发等价、非法参数（含 `min_piece_cells` 负数 / 非整数 / 库内杆数）、structured/free 几何与子句数、生成结果的 `validate_puzzle` 与自由度 / 完整拆解门槛、同 seed 逐字节复现、`require_unique` 按杆数取默认与显式覆盖、`_strict_eval` 的 `tiny_piece` 拒收与 `min_piece_cells=0` 关闭、门槛值进 `strict_cfg` 与 provenance、CLI `--rods` 全链路与冲突开关退出码。全量 `python -m unittest discover -s tests` 当时 122 个（skipped=1），现 202 个。
 
 ### 导出（`lubanlock/exporter.py` + `lubanlock/printability.py`）
 
-- STL：每件 0.15 mm 侵蚀、长轴沿 X 平放、4 个滚转里挑「床面最大 / 悬空最小」、z_min=0、XY 居中；写二进制 STL + `report.json`（尺寸 / 三角数 / 体积 / 床面 / 桥接 / 姿态）。与根 `stl/report.json` 逐字段对拍一致（bed 舍入 11.761 vs 11.76）。
+- STL：每件 0.15 mm 侵蚀、长轴沿 X 平放、4 个滚转里挑「床面最大 / 悬空最小」（面积按 1e-6 mm² 容差比较、并列取最小滚转 k——实心 2×2×3 杆四个滚转物理等分，旧实现精确比浮点会随格子顺序翻档；#51 实测相邻真实姿态最小面积差 0.09 mm²）、z_min=0、XY 居中；写二进制 STL + `report.json`（尺寸 / 三角数 / 体积 / 床面 / 桥接 / 姿态）。与根 `stl/report.json` 逐字段对拍一致（bed 舍入 11.761 vs 11.76；唯一例外是 824 的 `roll_deg`：根脚本那版精确比较被浮点噪声挑到 90°，新版淘汰噪声后 0° 与 90° 物理等分、取最小 k=0）。
 - 整锁 STL（`export_assembled_stl`，CLI `--assembled`，文件名 `assembled.stl`）：所有件按装配坐标合并进一个二进制 STL，保持装配姿态不转动（盒子轴对齐）、整体 XY 居中、底面 z=0；每件仍各自 0.15 mm 侵蚀（相邻件间留 0.3 mm 缝，是多壳闭合网格，查看时能看出件与件的分界），用于整体查看 / 展示外形而非打印。
 - 3mf：Bambu Studio 工程结构（对齐根 `make_project_3mf.py`）：`3D/Objects/object_1.model` 存网格、`3D/3dmodel.model` 组件 + 摆盘平移、`Metadata/model_settings.config` 零件名 / extruder=2 / 装配实例、`Metadata/project_settings.config` 复用本机切片模板（默认 `slicer_ref/V2_yellow/Metadata/project_settings.config`，不存在时只写几何；模板不入库）、`Metadata/filament_sequence.json`；默认摆盘中心与根 `POSITIONS` 一致 `(105,138),(175,138),(245,138),(105,182),(175,182),(245,182)`。
 - GIF：取直接脱出序列倒序拼装（每件从脱出方向那一侧沿反方向滑入）；多件组步 / 单件逃逸序列为 0 的锁（如 `--multi`）退回拆解计划 `plan_moves` 倒放（组步几件同时滑入），`_assembly_steps` 统一给动画与 `scripts/render_preview.py` 提供拼装步骤；零件配色 `PIECE_PALETTE` 16 色（≥16 件才循环）；numpy + Pillow 渲染（可选依赖，缺失时 `export_gif` 抛 ImportError，CLI 给提示）；本机 base 环境无 numpy/PIL，GIF 用 `D:/miniconda/envs/rc-py312/python.exe` 实测（`tests/test_m2.py` 在缺依赖时自动 skip / 检查 ImportError）。
@@ -454,10 +482,13 @@ python -u scripts/export_best8.py free 21 1 examples/generated_burr8_route2_seed
 - [x] M2.8（v0.5）：通用 N 杆 `lubanlock/nrod.py`——`gen --rods N [--route structured/free/auto] [--time-limit] [--verbose] [--max-bridge-cm2]`，库内杆数（6/9/10/11）直接分发，其余杆数现编骨架走八杆两条路线；固定 keyed + level≥1 + 完整拆解门槛；`solve_assemblies` 位掩码增量 DFS 重写（canonical 去重进搜索、`limit` 真提前停止、新增 `deadline` / `EnumerationTimeout`），示例方案多重集与旧实现一致、快 4–6 倍；`evaluate_pieces` 增加 `deadline`；CLI `--family` / `--rods` 互斥并拒绝通用路线不支持的开关（退出码 2）；测试 `tests/test_nrod.py`（16 个，含逐字节复现）+ `test_assembler.py` 的 deadline 用例，全量 109 tests；内置家族含唯一装配的耗时随装配器重写下降（burr9 88.7→15.4 s、burr11 `random` 57.5→17.5 s、burr11 `search` 由 8 分钟未完成→175.7 s 完成）；示例 `examples/generated_burr12_seed0/`（`gen --rods 12`，12 件 5×5×5、完整拆解 12 步）、`examples/generated_burr13_seed2/`（`gen --rods 13 --no-unique`，20.7 秒命中，13 件 6×6×6、完整拆解 13 步全为直抽）；13 / 14 / 15 杆命中率扫描（`--no-unique --time-limit 120`：4/4、4/4、3/4）；`GENERATOR_VERSION` 0.4→0.5
 - [x] M2.9：唯一装配改成**按杆数自动**——`nrod._UNIQUE_MAX_RODS = 12`，`generate_nrod(require_unique=None)` 时 ≤12 杆要求、≥13 杆不要求（依据：13 杆加 `--unique` 跑出的零件与 id 同默认完全相同，只是 115 秒 vs 28.8 秒）；CLI `--unique` / `--no-unique` 互斥，完成时打印「唯一装配：已要求 / 未要求」，生效值写进 `provenance.generation.require_unique`；`tests/test_nrod.py` 增至 21 个（默认随杆数、显式覆盖、CLI 三态与互斥），全量 114 tests；`examples/generated_burr12_seed0/`、`examples/generated_burr13_seed2/` 的 `puzzle.json` 按新代码重跑重导（零件 / 网格 / GIF 帧不变）
 - [x] M2.10：严格复评加了**单件最少格数门槛**——`_strict_eval` 第一件事就是数每件几格，低于 `min_piece_cells`（默认 `_MIN_PIECE_CELLS = 4` = 一整个 2×2 断面）记 `tiny_piece` 拒收；动机是实测 12 杆 seed 1 / 13 杆 seed 0 各有一件被局部搜索削成 9.7 mm 立方（量过：六面滑动距离全 0、6 个方向由 4 个不同邻居挡着，确实锁得住，但手指捏不住）。CLI `--min-piece-cells N`（`0` 关闭，内置杆数 / `--family` 给了就退出码 2），生效值写进 `provenance.generation.min_piece_cells`，完成时打印「最小零件：X 格（门槛 4 格，--min-piece-cells 0 关闭）」；`generate_nrod(min_piece_cells=None)` 取默认。实测代价（seed 0–3，120 秒预算）：4/5/7/8 杆 16/16、12 杆 `--no-unique` 4/4、13 杆 4/4、14 杆 4/4、15 杆 3/4 —— 命中率与门槛前完全一致，只有个别 seed 变慢（13 杆 seed 0 32.3→41.3 秒、15 杆 seed 3 47.9→92.1 秒），所有 seed 的最小件从 1–9 格抬到 4–9 格；两个入库示例重跑后零件 / id / 网格逐字段不变（`rejected` 里分出 3 与 2 个 `tiny_piece`），`verify` 仍 7 项全 PASS；`tests/test_nrod.py` 21→29 个，全量 122 tests（skipped=1）；被门槛刷掉的那颗 1 格体素作为反例入库 `examples/generated_burr13_1cell_seed0/`（`--min-piece-cells 0` 重跑，13 件 id / 格数 / 网格逐字段一致，verify 7/7）
+- [x] M3：重构拆解内核 `lubanlock/disasm.py` + `lubanlock/pieces.py` 的转动几何——照 BurrTools 的 `movementAnalysator_c` / `disassembler_0_c` 重写，覆盖组移动（case 1/2）、case 99 合并、分裂递归与 case 3 换朝向；状态记 `(r, dx, dy, dz)`（`r` 是朝向索引），`Rules` 四个口径开关 + `group_fraction=0.5` 与上游一致，`Rules.strict()` 退回 v1.0 语义。**不替换 solver.py / fastsolver.py**：`Rules.strict()` 与 `solve_level` 在 11 把入库锁上逐项一致（level / n_optimal），这条由 `tests/test_disasm.py::TestStrictParity` 钉住。转动几何对齐 `rotationgeometry.cpp`（内缩 `half=(1−play)/2`、区间认证、只枚举 90°、轴心奇偶限制），且只有 PATH_PURE 一族、不建模倒角；独立参考实现 `tests/ref_geometry.py`（Sutherland–Hodgman 多边形裁剪 + 逐角度采样）与引擎对拍，抓出并修掉一处会让引擎放行假转动的 bug（`pieces._arc_distance` 负转向弧终点写成 `-mv`，应为 `-mu`）。BurrTools 自带样例 `AAA_most_rotations` 作为转动锚点：纯平移 burrTxt 报 `0 solutions`、我们 strict/group/group+merge 同样判拆不开；开 rotate 后 play 0.03→`7.5`、0.1→`6.4`、0.2/0.3→`2.3`（2 次转动 / 5 步）。CLI 侧新增 `gen --rods --moves strict|group`（`puzzle.json` 多 `solution.general`），转动暂未进生成链与 `--moves`，但**已经能画进拼装 GIF**：`solution.general.steps` 里的转动步带全几何（`r_from/r_to/axis/sense/pivot2/drel`），`export_gif` 按位形渲染、中途帧是绕那条固定轴线的纯转。`tests/test_export_pose.py` 20 项钉住五件事——入库 11 把锁的 `assembly.gif` 重渲后逐字节不变（实测 11/11 相同，测试里固定比对 `generated_burr6_multi_seed0`）、转动结束那一帧逐顶点闭合（格集合 / 刚体网格 / 渲染器组合三层各验一次）、转轴跟着件先前的滑移走（`pivot2` 写在未平移的 base 帧，漏加偏移会让「先滑后转」的件偏掉一格）、负坐标的件也能画（`eroded_grid` 只定义在非负坐标上，需要时才归零）、转动通道不静默通过（`export --stl` 数出序列里的转动步，有则在 `report.json` 写 `assembly_turn_steps` + `assembly_warning` 并打印一行告警，无则一个键都不加）。测试 122 → **190**（`test_disasm.py` 33 / `test_pieces.py` 23（新增 `TestQuarterTurnGeometry` 10 项）/ `test_burrtools_oracle.py` 9（新增 `TestRotationOracle` 5 项）/ `test_export_pose.py` 20（导出侧位形渲染、转动插值与转动告警）），全量 `Ran 190 tests in 125.4 s OK (skipped=1)`；`GENERATOR_VERSION` 未动（0.5）
+- [x] M3.1（schema v0.2 / `GENERATOR_VERSION` 0.6）：`assembled[i].rotation` 支持 3×3 真旋转矩阵与 0..23 朝向 id（`puzzle.rotation_matrix` / `rotation_to_json`，`_ROTATION_SET` 查 `ROTATIONS24` 表，镜像与非旋转矩阵拒绝），`assembled_cells` / `validate_puzzle` 按 `全局格 = R·cells + translation` 算；`build_puzzle(..., body_rotations=)` 支持按件换存法（先转本体 C、装配写 Cᵀ 并补偿平移），全局格 / `solution` / `labels` 不变；12 个示例 JSON 只改 `schema_version` 0.1→0.2（1 行 diff），`GENERATOR_VERSION` 0.5→0.6。测试：`tests/test_puzzle_schema.py::TestRotationV02` 6 项（存法透明、矩阵 / 朝向 id 互认、dict 指定、9 种坏 rotation 拒绝、rotation 真生效、JSON 往返）+ `tests/test_export_pose.py::TestRotatedStorageExport` 4 项（换存法后 6 个 STL + report.json / 整锁 STL / GIF 逐字节相同），全量 `Ran 200 tests in 128.3 s OK (skipped=1)`
+- [x] M3.2：打印姿态的滚转选择去掉浮点噪声（#51）——`printability.print_pose` 原来对 4 个滚转的 `(床面, −桥接, k)` 精确比 `max`，物理等分的滚转只差 ~1e-12 求和噪声，会随格子迭代顺序 / 装配位置翻档（实心 2×2×3 杆平移三次得 270/90/180；抽 26 件 4 件翻档；旧版甚至可能因为 bed 的 1e-13 噪声选到桥接更差的姿态）。新口径 `_POSE_AREA_EPS = 1e-6` mm²（实测相邻真实姿态最小面积差 0.09 mm²：`generated_burr12_seed0/p06d7e6d9` 的 576.18 vs 576.27）：先筛床面在容差内最大者、再筛桥接在容差内最小者、并列取最小 k；参考件 824 的 0°/90° 等分落到 0°（根 `stl/report.json` 由旧根脚本生成仍记 90°，其余件逐字段一致），975 的 180°/270° 落到 180°。9 个示例原地重导对齐：14 件 `roll_deg` 变、4 件桥接改善（`p06d7e6d9` 1.0→0.97、`p0c5763b7` 1.94→0.97、`pf5147567` 0.97→0.0、`pfb19c256` 1.0→0.0），重出 `report.json` / `puzzle.json`（仅 `provenance.printability`）/ 变化件的 stepN STL / 3mf / `03_parts_overview.png`，gif、其余 4 张预览、`assembled.stl` 逐字节不变；剩余 2 张页脚陈旧的 03 预览（`generated_seed0`、`generated_burr11_seed0`）也顺手重渲（像素差只在页脚 18 px 一行），11/11 页脚统一。`tests/test_export_pose.py` 新增 `TestPrintPoseTieBreaking` 2 项（实心杆平移 / 打乱不变、参考 824 / 975 取最小 k），`test_m2.py` 对拍对 824 特判 `(90, 0)`；全量 `Ran 202 tests in 135.1 s OK (skipped=1)`（rc-py312）/ `Ran 202 tests in 83.8 s OK (skipped=5)`（base）；`GENERATOR_VERSION` 未动（0.6）
 - [ ] 开源仓库包装（README、许可证、测试）
 ## 待定
 
 - “鲁班锁”的目标族定义：截面 2×2 / 3×3？根数上限？是否递归 / 层叠？
 - 默认产物是 keyed 型（有 key）还是 proper 型（无 key）
 - 许可证：代码 MIT/Apache；数据 CC-BY/CC0；与 GPL BurrTools 隔离
-- 旋转是否纳入后续版本
+- 旋转：内核已支持（`Rules(rotate=True, turn_play=…)`，只有 PATH_PURE 一族），GIF 也能画转动步（M3），schema v0.2 的 `assembled[i].rotation` 已能记录朝向（M3.1）；剩下的是「进生成链的复评」这一件

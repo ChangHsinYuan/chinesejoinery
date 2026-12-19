@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1",
+  "schema_version": "0.2",
   "id": "gen-burr13-seed2",
   "name": "13-rod generated lock (structured, seed 2)",
   "provenance": {
@@ -415,9 +415,9 @@
         "oriented": true,
         "volume_cm3": 15.17,
         "bed_contact_cm2": 9.731,
-        "bridge_cm2": 0.97,
+        "bridge_cm2": 0.0,
         "long_axis": "z",
-        "roll_deg": 0
+        "roll_deg": 90
       }
     },
     "print": {

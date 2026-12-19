@@ -4,13 +4,19 @@
 - 每个装配坐标体素是 unit 立方体；每件向所有表面内缩 clearance（默认 0.15 mm），
   相对面之间留 2*clearance 装配间隙；
 - 零件长轴转到 X 轴水平放置，在 4 个滚转姿态里挑「底面接触面积最大、悬空面最小」
-  的姿态，最低点 z=0，XY 居中；
+  的姿态（面积按容差比较，并列取最小滚转 k，免得浮点求和噪声让同形件在不同装配
+  位置翻到另一个并列姿态），最低点 z=0，XY 居中；
 - 可打印性判定：网格闭合（每条边恰被两个三角共享）+ 法向一致朝外（有向边恰出现
   一次）+ 体积>0 + 悬空（桥接）面积 ≤ 阈值；床面接触面积作为报告项。
 
 printable report 单位：mm / cm2 / cm3。
 """
 import struct
+
+# 床面 / 桥接面积的并列容差（mm²）。物理等分的滚转只差浮点求和噪声（~1e-12），
+# 真实不同的面积最小也差 0.09 mm²（实测 generated_burr12_seed0 p06d7e6d9 的 576.18 vs 576.27）：
+# 1e-6 把噪声并进并列，又不吞真差别。
+_POSE_AREA_EPS = 1e-6
 
 QUADS = {
     (1, 0, 0):  ((1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 0, 1)),
@@ -55,6 +61,9 @@ def eroded_grid(voxels, u=10.0, c=0.15):
     vox = {tuple(int(v) for v in cell) for cell in voxels}
     if not vox:
         raise ValueError('eroded_grid: empty voxels')
+    if any(min(v) < 0 for v in vox):
+        # 切点轴从 0 起算，负坐标不在定义域内：静默少画格子比报错难查得多
+        raise ValueError('eroded_grid: 体素坐标必须非负，先把整件平移到最小角再传')
     n = [max(v[a] for v in vox) + 1 for a in range(3)]
     cuts = [_axis_cuts(n[a], u, c) for a in range(3)]
     cov = [[_covered_unit_cells(ax[i], ax[i + 1], u, c, n[a])
@@ -157,7 +166,10 @@ def bed_bridge(tris):
 def print_pose(tris):
     """平放：长轴沿 X，4 个滚转里挑床面最大/悬空最小，z_min=0，XY 居中。
 
-    返回 (tris, info)；info = {long_axis, roll_deg, bed_cm2, bridge_cm2}。
+    面积按 `_POSE_AREA_EPS` 容差比较，并列（物理等分）时取最小的 k：同一件挪个
+    装配位置、格子列表换个顺序都会改浮点求和顺序，精确比大小会让并列姿态随噪声
+    翻档（同形件在不同位置打印姿态不一致）。返回 (tris, info)；
+    info = {long_axis, roll_deg, bed_cm2, bridge_cm2}。
     """
     x0, x1, y0, y1, z0, z1 = _bbox(tris)
     ext = {'x': x1 - x0, 'y': y1 - y0, 'z': z1 - z0}
@@ -166,8 +178,12 @@ def print_pose(tris):
     scored = []
     for k in range(4):
         bed, bridge = bed_bridge(_roll_x(tris, k))
-        scored.append((bed, -bridge, k))
-    bed, neg_bridge, best = max(scored)
+        scored.append((k, bed, bridge))
+    best_bed = max(s[1] for s in scored)
+    cands = [s for s in scored if best_bed - s[1] <= _POSE_AREA_EPS]
+    best_bridge = min(s[2] for s in cands)
+    cands = [s for s in cands if s[2] - best_bridge <= _POSE_AREA_EPS]
+    best, bed, bridge = min(cands)
     tris = _roll_x(tris, best)
     x0, x1, y0, y1, z0, z1 = _bbox(tris)
     tx, ty, tz = -(x0 + x1) / 2.0, -(y0 + y1) / 2.0, -z0
@@ -176,13 +192,19 @@ def print_pose(tris):
         'long_axis': long_axis,
         'roll_deg': best * 90,
         'bed_cm2': round(bed / 100.0, 3),
-        'bridge_cm2': round(-neg_bridge / 100.0, 3),
+        'bridge_cm2': round(bridge / 100.0, 3),
     }
 
 
 def piece_report(voxels, unit=10.0, clearance=0.15):
     """单件装配坐标体素 → 可打印性报告（含姿态网格用于导出 STL）。"""
-    cuts, filled = eroded_grid(voxels, unit, clearance)
+    vox = [tuple(int(v) for v in c) for c in voxels]
+    if any(min(c) < 0 for c in vox):
+        # eroded_grid 的切点轴从 0 起算，负坐标画不出来，才归零再平移回去；
+        # 非负件保持原样，三角顺序与坐标不动（入库 STL 逐字节稳定）
+        lo = tuple(min(c[a] for c in vox) for a in range(3))
+        vox = [(c[0] - lo[0], c[1] - lo[1], c[2] - lo[2]) for c in vox]
+    cuts, filled = eroded_grid(vox, unit, clearance)
     tris = grid_to_tris(cuts, filled)
     st = mesh_stats(tris)
     pose_tris, info = print_pose(tris)

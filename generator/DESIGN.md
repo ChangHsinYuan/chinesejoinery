@@ -44,16 +44,24 @@
    - 九杆同理：pre_moves=1 采样 25000 个补全，连通的 53 个全是 `not_proper`；新加的 `search` 补全、`allow_empty`、`multi` 也没有改变这一点（本段未再专项搜索 level≥2）；
    - 求解器本身会解 level 2：M0.5 的 3 件 level-2 小例，以及 chinesejoinery 九根锁参考（level=2，最优 `4 号 +x 1 格 → 9 号 +z 脱出`；我们的 BitSolver 与 BurrTools 都判 2）；
    - 要出 level≥2 得换骨架 / 放开约束规则。API 里的 `mode='proper'` 和 `min_level` 过滤保留着，换骨架后可直接用。
-4. **拆解规则：单件轴向平移 + 同向多件同时平移（`--multi`）**，没有旋转拆解、也没有「不同方向 / 不同步数的多件同时动」。`--multi` 时一步可以是一组杆（默认最多 3 根，`--max-group` 可调）沿同一方向一起滑 / 脱出，组内相对位置不变；`sample_plan`、`_apply_move_constraints`、`_plan_conflict_free`、`verify_plan` 都认 move 组，`puzzle.json` 的 `plan_moves` 里多件步记 `{"pieces": [...], "direction": ..., "steps": ...}`。chinesejoinery 九根锁参考的 14 步拆解后半段主要是同向多件一起平移（如 6、7 号一起下移 10 格），`out/verify_kongming9.py` 实测参考件 + 参考 14 步（含 `(5,6) -z escape`、`(0,2,7) -x 1`、`(1,3) -x 1` 等组步）`_plan_conflict_free=True`、逐步传播全程不失败；但求解器（`BitSolver.solve_level` / `count_escape_orders`）仍按**单件宏步**搜索，只把多件组当作生成阶段的一种计划步，所以参考锁的完整拆解仍复现不了（level=2 前两步可复现；`count_escape_orders`=0）。
-5. **空格规则已放开（`--allow-empty`）**：争议格可以谁都不归（非实心锁，零件只要求面连通），所以参考九根锁那种 280 格 / 骨架 288 格（8 格谁都不占）的形状**能表达**了。但参考锁那套精确 9 件形状目前**没被生成器搜出来**：`out/verify_kongming9.py` 用参考件形状单独验证过它能过 `_plan_conflict_free`、传播（参考归属与传播后定义域一致；56 个争议格传播后定义域分布 {1:232, 2:28, 3:26, 4:2}）和 `evaluate_pieces(mode='proper', min_level=2)`（`ok=True`，求解器判 level=2、n_optimal=2）；但 `_completions` 枚举 20 万个补全仍未碰到参考形状（自由格组合空间大），随机/回溯补全都是按随机顺序试的（`--allow-empty` seed 0 实测：burr6 自动随机补全 97 格、burr9 search 274 格），没有以参考形状为目标专门搜索。默认（不传 `--allow-empty`）仍要求每个骨架格归某根杆。
-6. 同 seed 结果确定；但**不是每个 seed 都保证成功**——搜索预算（`max_attempts=2000` 个计划）用完仍无解会抛 `RuntimeError`，CLI 返回 1。
+4. **转动步（case 3）进了求解内核和动画，没进生成链**：`disasm.Rules(rotate=True, turn_play=…)` 会枚举绕轴 90° 换朝向，也能解出 BurrTools 自带的 `AAA_most_rotations`（见「与 BurrTools 的关系」）；`export_gif` 现在按位形渲染，能画转动步（来源是 `solution.general.steps`，见 USAGE「GIF 会画转动」）；带转动步的锁导出 STL 时会在 `report.json` 里单写 `assembly_turn_steps` / `assembly_warning`，因为逐件可打印性指标不覆盖「件在笼内转得动」这一条（见 [PRINCIPLES.md](PRINCIPLES.md) §10.7）。但生成链还是不通：`--moves` 只有 `strict` / `group` 两档（`lubanlock/nrod.py:706`），`sample_plan` / 严格复评都不会用转动步，`puzzle.py:_general_summary` 也固定用 `Rules()`（`rotate=False`），所以导出的 JSON 里目前不会出现转动步。结论：「非转不可才拆得开」的锁目前**生成不出来**，不是**解不出来**、也不是**画不出来**。
+5. **v1.0 的计数口径仍是单件宏步**：`BitSolver.solve_level` / `count_escape_orders` 每步只动一件、且要求第一件单独脱出，puzzle.json 里 11 把锁记录的 `level` / `n_optimal` 都是这套口径的产物。v2 内核（`lubanlock/disasm.py`）才实现 BurrTools 的组移动 / case 99 合并 / 分裂递归，它复现的是同一批数值（`TestStrictParity` 逐示例对拍），不是替换。chinesejoinery 九根锁参考的 14 步拆解后半段主要是同向多件一起平移（如 6、7 号一起下移 10 格），`out/verify_kongming9.py` 实测参考件 + 参考 14 步（含 `(5,6) -z escape`、`(0,2,7) -x 1`、`(1,3) -x 1` 等组步）`_plan_conflict_free=True`、逐步传播全程不失败。
+6. **空格规则已放开（`--allow-empty`）**：争议格可以谁都不归（非实心、有空格）的形状**能表达**了。但参考锁那套精确 9 件形状目前**没被生成器搜出来**：`out/verify_kongming9.py` 用参考件形状单独验证过它能过 `_plan_conflict_free`、传播（参考归属与传播后定义域一致；56 个争议格传播后定义域分布 {1:232, 2:28, 3:26, 4:2}）和 `evaluate_pieces(mode='proper', min_level=2)`（`ok=True`，求解器判 level=2、n_optimal=2）；但 `_completions` 枚举 20 万个补全仍未碰到参考形状（自由格组合空间大），随机/回溯补全都是按随机顺序试的（`--allow-empty` seed 0 实测：burr6 自动随机补全 97 格、burr9 search 274 格），没有以参考形状为目标专门搜索。默认（不传 `--allow-empty`）仍要求每个骨架格归某根杆。
+7. 同 seed 结果确定；但**不是每个 seed 都保证成功**——搜索预算（`max_attempts=2000` 个计划）用完仍无解会抛 `RuntimeError`，CLI 返回 1。
 
 ### 与 BurrTools 的关系
 
 - BurrTools 是**通用**求解器（任意体素形状、任意件数/盒子，装配 + 拆解；本地 `.tools\burrtools\examples\` 自带 `PelikanBurr.xmpuzzle`（98 步才抽出第一根）、`SolidSixPieceBurrs.xmpuzzle`（全部实心六杆零件库、每件可用 0–6 次让程序自己搜装配）、`Hexsticks.xmpuzzle` 等）。所以「解不了更多」不成立——限制来自生成器只建了四套骨架；BurrTools 本身也不会凭空发明新骨架，它是「给定零件库 + 目标外形」求装配/拆解。
 - 我们只把它当**外部 oracle**：通过独立进程调 `burrTxt -d`（拆解），不链接进核心代码（BurrTools 是 GPL-3.0；`.tools/` 已 gitignore，二进制不入库）。
 - **计数口径差异**：`burrTxt -d -q` 把同形零件按标签区分（seed 0 三件同形 1024 → 3 assemblies = 3 个标签轨道 × 24 对称）；我们 `solve_assemblies(canonical=True)` 模区域对称 + 同形件互换 = 1。`verify --oracle` 因此只比 `level` 与「可装配（assemblies ≥ 1）」，不比 assembly 计数。
-- **拆解模型不等价（读源码结论，v0.8.0）**：它的 `movementAnalysator_c::find()` 除单件移动外还生成「整组一起抽」「同步合并移动」「旋转步」三类后继，终止条件也只要求「任何零件被移出」；我们每步只动一件、且要求第一件单独脱出。所以它的 level ≤ 我们的，`solution.level` 是单件口径下的**上界**，而 `not_disassemblable` 有可能是模型限制而非真锁死。逐条行号见 [PRINCIPLES.md](PRINCIPLES.md) 第 10 节。
+- **拆解模型对齐情况（v2 内核 `lubanlock/disasm.py`）**：上游 `movementAnalysator_c::find()` 的三类额外后继——整组一起抽（case 1/2）、同步合并移动（case 99）、旋转步（case 3）——加「任何零件被移出即终止 + 两半各自递归」的判据，现在全部有对应开关（`groups` / `merge` / `rotate` / `goal='separate'`）。v1.0 的严格口径（每步只动一件、要求第一件单独脱出）保留成 `Rules.strict()`，实测与 `solve_level` 逐项一致，所以旧结论仍然成立：BurrTools 口径的 level ≤ 我们的，`not_disassemblable` 有可能是模型限制而非真锁死。逐条行号见 [PRINCIPLES.md](PRINCIPLES.md) 第 10 节。
+- **转动口径我们只到 PATH_PURE**：上游把一步转动拆成五个路线族（`rotationgeometry.h:248-252`：PATH_PURE / PATH_WIGGLE / PATH_SLIDE / PATH_PLANNED / PATH_RAMP，只有纯轴向平移被排除），还建模倒角 bevel；我们只有「纯绕轴 90°、中途不夹带平移」，也不建模倒角。所以我们的转动步是上游的**可靠子集**——放行的一定能转，拒了的不一定真不能转。永远不要声称与 `burrTxt -R` 等价。
+- **手边这版 burrTxt 没有转动代码**：`.tools/burrtools/*.exe` 三个二进制里 grep `'balanced'`、`'rotation'`、`'needs more play'` 全是 0 次命中（对照 `'using assembler'` 命中 2 次，说明不是搜不到），而 `.tools/bt_repo` 源码（99d0b0e，2026-12-10）已有完整的 `-R / -m / -P / -w`。结论：外部 oracle 只能证「纯平移拆不开」，转动那半要靠源码里上游自己的断言。
+- **锚点 `AAA_most_rotations.xmpuzzle`（3 件 27+17+12=56 格，严丝合缝铺满 56 格 region）**：
+  - 纯平移：burrTxt `-d -q` 报 `1 assemblies and 0 solutions`；我们的 strict / group / group+merge 三种口径同样判拆不开（各 0.1 秒）。两边一致。
+  - 上游转动结论（`test/test_rotation_disassembly.cpp:342` 起）：`withoutRotations == nullptr`、`movesText() == "2.3"`、`sumRotations() == 2`，用的是 `model={play 0.081, bevel 0.032}` + `ROTATION_BALANCED`（带 planner）。
+  - 我们（PATH_PURE、无倒角）随 play 的实测：0.03 → `7.5`（12 步里 4 步转动，4.5 秒）、0.1 → `6.4`（4/10）、0.2 → `2.3`（2/5，1.0 秒）、0.3 → `2.3`（2/5）。play≥0.2 时步数与上游的 2.3 撞上了，但那是不同口径碰出来的同一个数，**不能当等价证据**；口径差异见上一条。
+  - 对拍测试：`tests/test_burrtools_oracle.py::TestRotationOracle`。
 
 ### BurrTools 能不能自己生成（调研结论，v0.8.0）
 
@@ -107,7 +115,7 @@
 
 ### 第 5 步：可打印性过滤
 
-每件向内侵蚀 0.15 mm 生成三角网格（`eroded_grid` 按每轴 `max_coord+1` 泛化，6×6×6 / 10×10×10 通用），检查网格闭合 / 定向 / 体积 > 0、桥接面积 ≤ `max_bridge_cm2`（默认 0）、床面接触 ≥ `min_bed_cm2`（默认 0）；不过记 `unprintable`。
+每件向内侵蚀 0.15 mm 生成三角网格（`eroded_grid` 按每轴 `max_coord+1` 泛化，6×6×6 / 10×10×10 通用），检查网格闭合 / 定向 / 体积 > 0、桥接面积 ≤ `max_bridge_cm2`（默认 0）、床面接触 ≥ `min_bed_cm2`（默认 0）；不过记 `unprintable`。导出用的打印姿态在 4 个滚转里先挑床面最大、再挑桥接最小，面积按 `1e-6 mm²` 容差比较、并列取最小 k（#51：物理等分的滚转只差 ~1e-12 求和噪声，精确比较会让同形件随装配位置翻档）。
 
 ### 第 6 步：成功返回，否则换下一个计划
 
@@ -152,7 +160,7 @@
 | `lubanlock/assembler.py` | 精确覆盖装配器 `solve_assemblies`（唯一性判定）：位掩码 DFS，`by_cell[pi][b]` 记「件 pi 的摆法 li 盖住格 b」、`bad[pi]` 增量累计被挡摆法，选空格 = 按位与 + `bit_count`；canonical 去重在搜索**过程中**做，所以 `limit` 能真正提前止损 |
 | `lubanlock/pieces.py` | 连通、旋转规范化、von Känel 编号、规范 ID |
 | `lubanlock/printability.py` | 0.15 mm 侵蚀、网格统计、打印姿态、桥接/床面 |
-| `lubanlock/puzzle.py` | `puzzle.json` v0.1 读写 / 校验 / 装配并集 |
+| `lubanlock/puzzle.py` | `puzzle.json` v0.2 读写 / 校验 / 装配并集（`rotation`：`"identity"` / 3×3 真旋转矩阵 / 0..23 朝向 id；`build_puzzle(..., body_rotations=)` 换存法不改全局格） |
 | `lubanlock/exporter.py` | STL + report.json、Bambu Studio 3mf、GIF（`_assembly_steps`：逃逸序列倒序或 `plan_moves` 倒放，支持多件组步；`PIECE_PALETTE` 16 色） |
 | `lubanlock/burrtools.py` | BurrTools 外部对拍（`.xmpuzzle` 导出 + burrTxt 调用） |
 | `lubanlock/cli.py` | 命令行四动词 `gen` / `solve` / `verify` / `export`（`--family` 选族、`--rods/--route/--time-limit/--verbose` 通用路线、新规则开关、LLM 参数） |

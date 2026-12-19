@@ -152,6 +152,7 @@ D:\miniconda\python.exe -m lubanlock verify examples\generated_burr13_seed2\puzz
 | `--unique` | 强制要求装配唯一，覆盖 `--rods` 13 杆起的默认关闭（与 `--no-unique` 互斥） |
 | `--min-piece-cells N` | 单件最少格数门槛，低于 N 的候选记 `tiny_piece` 拒收（默认 4 = 一整个 2×2 断面，`0` 关闭；仅 `--rods` 通用路线） |
 | `--pre-moves N` | 拆解计划里的有界预步数（默认 0） |
+| `--moves strict/group` | `--rods` 通用路线的拆解口径：`strict` = v1.0 单件口径（每步只动一件、要求第一件单独脱出，默认）；`group` = BurrTools 口径（一步可带多件、目标是分裂后两半各自递归）。只对 `--rods` 且杆数不在 6/9/10/11 时生效，与内置家族一起给会停下 |
 | `--max-attempts N` | 最多试多少个拆解计划（默认 2000） |
 | `--allow-empty` | 允许争议格谁都不归（非实心、有空格） |
 | `--multi` / `--max-group N` | 允许同向多件同时平移；一步最多几根（默认 3） |
@@ -184,6 +185,42 @@ D:\miniconda\python.exe -m lubanlock solve examples/generated_seed0/puzzle.json
 ```
 
 不写任何文件，只打印：装配态每件零件能往哪走、走几格（`脱出` = 能滑出去）、`level`、`n_optimal`、最优步、逃逸拆解数量（序列数 / 零件顺序数）和一个示例序列。
+
+### 换口径求解、允许转动（Python 内核，暂无 CLI 开关）
+
+`lubanlock/disasm.py` 是照 BurrTools 拆解模型重建的内核：一步可以带多件（`groups`）、可以把两个互不依赖的同向同距移动并成一步（`merge`）、目标可以是「分裂后两半各自递归」（`goal='separate'`），也可以允许绕坐标轴平行直线转 90°（`rotate`）。CLI 只暴露前两档（`gen --rods --moves strict/group`），转动只在 Python 里可用：
+
+```python
+from lubanlock import assembled_cells, load_puzzle, read_xmpuzzle
+from lubanlock.disasm import Rules, solve
+
+cells = assembled_cells(load_puzzle('examples/generated_burr9_seed0/puzzle.json'))
+solve(cells, Rules.strict())[1]                       # v1.0 单件口径：等价于 solve_level
+solve(cells, Rules())[1]                              # BurrTools 口径
+tree = solve(read_xmpuzzle('.tools/bt_repo/examples/AAA_most_rotations.xmpuzzle')[0],
+             Rules(rotate=True, turn_play=0.2))[1]    # 再加换朝向
+tree.moves_text(), tree.sum_moves()                   # ('2.3.0.0.0', 5)
+print('\n'.join(m.label() for m in tree.all_steps()))
+# 2 绕 x 顺90°（0→4，轴过 y=0.5 z=1.5）
+# 2 抽出（-y）
+# 0 +x 1
+# 0 绕 x 顺90°（0→4，轴过 y=0.5 z=2.5）
+# 0 抽出（-y）
+```
+
+- `turn_play` 是转动判据里方格的内缩量（1 = 格边长），实测打印件约 0.03。间隙越小越难转：上面这副锁 play=0.03 要 12 步（`7.5`）、0.1 要 10 步（`6.4`）、0.2 起才降到 5 步。
+- 转动默认关，且我们只实现 BurrTools 五个路线族里的 PATH_PURE（纯绕轴转、中途不夹带平移），也不建模倒角。所以开了 `rotate` 只会**多拒**不会**造假**，但不能拿我们的结论去断言 `burrTxt -R` 的答案。逐条依据见 [PRINCIPLES.md](PRINCIPLES.md) §10.6。
+- `puzzle.json` 的 `solution.general` 是这套口径的记录（`rules` / `moves_text` / `steps` / `tree`），由 `puzzle.py` 写入。现有 11 把入库锁是加这个字段之前导出的，还没有 `general`（`schema_version` 已随 v0.2 升到 0.2）；重新 `export --all` 之后才有。
+- **GIF 会画转动**：`export_gif` 按位形渲染，拆解序列的来源依次是「单件脱出序 → `provenance.plan_moves` → `solution.general.steps`」，只有走到第三档才可能出现转动步。转动步在 JSON 里长这样（`puzzle.py:_move_dict` 写）：
+
+  ```json
+  {"pieces": ["rod"], "direction": "turn", "steps": 0,
+   "turn": [{"piece": "rod", "r_from": 0, "r_to": 1, "axis": "x", "axis_index": 0,
+             "sense": 1, "pivot2": [0, 1, 3], "drel": [0, -1, 1]}]}
+  ```
+
+  `pivot2` 是轴线上一点的二倍格坐标（偶=过格角、奇=过格心，见 [PRINCIPLES.md](PRINCIPLES.md) §10.6），写在**未平移的 base 帧**上——件在转动之前若已经滑开过一段，真实转轴是 `pivot2 + 该件当时的偏移`（`drel` 只是换朝向后锚点约定的记账，不是平移）。`sense` 是拆解方向，倒放拼装时取反。渲染时每件的中途画面是「起点网格绕这条线转 e·90°」，`e=1` 时与目标朝向的网格逐顶点相等（`tests/test_export_pose.py::TestTurnReversal`，其中 `test_pivot_follows_prior_slide` 专门用「先沿垂直于转轴的方向滑一格再转」钉住那条偏移加法）。镜头取景仍按装配包围盒算，所以转动扫出去的那部分会被裁在画面外——要全看见就加大 `--unit` 之外的画布或改 `width/height`。
+- **转动通道不会静默通过**：`export --stl` 先数一遍拆解序列里的转动步（`count_turn_steps`，优先读 `provenance.plan_moves`，没有才读 `solution.general.steps`），有则在 `report.json` 顶层写 `assembly_turn_steps` + `assembly_warning`，并在逐件表格后补一行「告警：…」；`--gif` 那行的括号里也会带上「转动步 N 个」。没有转动步时两个键一个都不写，所以入库 11 份 `report.json` 逐字节不变（`tests/test_export_pose.py::TestTurnPrintabilityWarning`）。为什么要单独说：逐件的尺寸 / 桥接 / 床面指标只描述件自身的几何和它跟打印床的关系，**不含「这件能在笼子里转起来」**——那一条是 `disasm` 用 `turn_play` 扫掠认证过的装配事实，侵蚀到多少间隙才转得动得自己把关。
 
 ## 3. verify：校验并重算对账
 
@@ -223,13 +260,13 @@ D:\miniconda\envs\rc-py312\python.exe -m lubanlock export examples/generated_see
 D:\miniconda\python.exe -m unittest discover -s tests -v
 ```
 
-约 60 秒，最后一行 `Ran 109 tests ... OK (skipped=1)`——跳过的是 `test_gif_small`（base 没 numpy）。连 GIF 用例一起测：
+`Ran 202 tests in 83.8 s OK (skipped=5)`——跳过的 5 个都是 GIF 渲染用例（`TestTurnGif` 3 个、`TestRotatedStorageExport.test_gif_byte_identical` 1 个、`test_gif_small` 1 个，base 没 numpy / Pillow）。连 GIF 用例一起测：
 
 ```powershell
 D:\miniconda\envs\rc-py312\python.exe -m unittest discover -s tests -v
 ```
 
-也是 109 个（68.7 秒），这次跳过的是反向用例 `test_gif_requires_deps`。其中 `tests/test_extended.py` 的 16 个测试覆盖：多件平移规则、`--allow-empty`、`completion='search'`、burr9/burr10/burr11 生成、以及用本地假 HTTP 服务器离线跑通的 LLM 规划链路（请求、feedback 重试、CLI、HTTP 报错）；`tests/test_nrod.py` 的 16 个覆盖通用 N 杆：内置杆数分发等价、两条路线的骨架几何（杆数/连通/并集）、`--rods` 实际产锁并通过 `validate_puzzle`、CLI 参数互斥与不支持的旗标。
+也是 202 个（135.1 秒），`OK (skipped=1)`，这次跳过的是反向用例 `test_gif_requires_deps`。其中 `tests/test_extended.py` 的 16 个测试覆盖：多件平移规则、`--allow-empty`、`completion='search'`、burr9/burr10/burr11 生成、以及用本地假 HTTP 服务器离线跑通的 LLM 规划链路（请求、feedback 重试、CLI、HTTP 报错）；`tests/test_nrod.py` 的 29 个覆盖通用 N 杆：内置杆数分发等价、两条路线的骨架几何（杆数/连通/并集）、`--rods` 实际产锁并通过 `validate_puzzle`、CLI 参数互斥与不支持的旗标；`tests/test_puzzle_schema.py` 的 12 个覆盖 schema v0.2（含 6 个 rotation 用例）；`tests/test_export_pose.py` 的 26 个覆盖导出侧位形渲染、转动插值、转动告警、rotation 换存法的逐字节透明性，以及打印姿态的滚转并列（`TestPrintPoseTieBreaking`：面积容差 1e-6 mm²、并列取最小 k）。
 
 ## 6. 预览图脚本
 
@@ -248,7 +285,7 @@ D:\miniconda\envs\rc-py312\python.exe scripts\render_preview.py examples\generat
 
 | 文件 | 内容 |
 |---|---|
-| `puzzle.json` | 谜题本体（schema v0.1，含 provenance、拆解计划、可打印性报告） |
+| `puzzle.json` | 谜题本体（schema v0.2，含 provenance、拆解计划、可打印性报告；`assembled[i].rotation` 支持 `"identity"` / 3×3 真旋转矩阵 / 0..23 朝向 id） |
 | `report.json` + `step1_1.stl` … `step6_1024-3.stl` | 6 个打印件 STL 与打印报告 |
 | `gen-burr6-seed0.3mf` | Bambu Studio 工程（`--template none` 的纯几何版） |
 | `assembly.gif` | 61 帧拼装动画 |

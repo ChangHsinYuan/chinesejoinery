@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'generator'))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lubanlock import (
     BAR_SYMMETRIES,
@@ -22,8 +23,149 @@ from lubanlock import (
     von_kanel_number,
     von_kanel_piece,
 )
+from lubanlock.pieces import (
+    QUARTER_TURNS,
+    _arc_clears,
+    _clearance_at,
+    pivot_ok,
+    turn_cells,
+    turn_swept_cells,
+)
+from ref_geometry import squares_clear_over_arc, swept_cells_bruteforce
 
 MIRROR_X = ((-1, 0, 0), (0, 1, 0), (0, 0, 1))
+
+
+class TestQuarterTurnGeometry(unittest.TestCase):
+    """case 3 的几何底座：90° 整转矩阵、轴心奇偶、扫掠格集合。"""
+
+    def test_quarter_turns_are_true_rotations_and_order_four(self):
+        self.assertEqual(set(QUARTER_TURNS), {0, 1, 2})
+        shape = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (1, 1, 2)]
+        for axis in range(3):
+            self.assertEqual(set(QUARTER_TURNS[axis]), {1, -1})
+            for sense in (1, -1):
+                m = QUARTER_TURNS[axis][sense]
+                self.assertIn(m, ROTATIONS24)
+                cells = shape
+                for _ in range(4):
+                    cells = turn_cells(cells, m, (0, 0, 0))
+                self.assertEqual(normalize_cells(cells), normalize_cells(shape))
+                # 逆转是正逆转回
+                back = turn_cells(turn_cells(shape, m, (0, 0, 0)),
+                                  QUARTER_TURNS[axis][-sense], (0, 0, 0))
+                self.assertEqual(normalize_cells(back), normalize_cells(shape))
+
+    def test_axis_column_is_fixed(self):
+        cells = [(2, 3, 4), (2, 3, 5)]
+        turned = turn_cells(cells, QUARTER_TURNS[0][1], (0, 7, 9))
+        self.assertEqual(sorted(c[0] for c in turned), [2, 2])
+
+    def test_pivot_parity(self):
+        self.assertTrue(pivot_ok((0, 0, 0), 0))        # 过格角
+        self.assertTrue(pivot_ok((0, 1, 1), 0))        # 过格心
+        self.assertFalse(pivot_ok((0, 0, 1), 0))       # 棱中点：一奇一偶
+        self.assertFalse(pivot_ok((0, 2, 1), 0))
+        with self.assertRaises(ValueError):
+            turn_cells([(0, 0, 0)], QUARTER_TURNS[0][1], (0, 0, 1))
+
+    def test_swept_footprint_closed_forms(self):
+        """单格绕自身格心 / 绕格角转 90° 的扫掠格数——物理含义：打印件在 play≈0.03
+        下原地转不动（要占 5 格），间隙 0.2 才只占自己那一格。"""
+        cell = [(0, 0, 0)]
+        own = (0, 1, 1)
+        self.assertEqual(len(turn_swept_cells(cell, 0, 1, own, 0.0)), 9)
+        self.assertEqual(len(turn_swept_cells(cell, 0, 1, own, 0.03)), 5)
+        self.assertEqual(len(turn_swept_cells(cell, 0, 1, own, 0.2)), 1)
+        corner = (0, 0, 0)
+        self.assertEqual(len(turn_swept_cells(cell, 0, 1, corner, 0.0)), 12)
+        self.assertEqual(sorted(turn_swept_cells(cell, 0, 1, corner, 0.03)),
+                         [(0, -1, 0), (0, -1, 1), (0, 0, 0), (0, 0, 1)])
+        self.assertEqual(sorted(turn_swept_cells(cell, 0, 1, corner, 0.4143)),
+                         [(0, -1, 0), (0, 0, 0)])
+
+    def test_swept_contains_body_and_end_pose(self):
+        cells = [(0, 0, 0), (0, 0, 1), (1, 0, 1)]
+        for piv in ((0, 1, 1), (0, 0, 0), (0, 3, 3)):
+            for sense in (1, -1):
+                for play in (0.0, 0.03, 0.3):
+                    sw = turn_swept_cells(cells, 0, sense, piv, play)
+                    self.assertTrue(set(cells) <= set(sw))
+                    self.assertTrue(set(turn_cells(cells, QUARTER_TURNS[0][sense], piv)) <= set(sw))
+
+    def test_swept_shrinks_as_play_grows(self):
+        cell = [(0, 0, 0)]
+        for piv in ((0, 1, 1), (0, 0, 0), (0, 3, 1)):
+            sizes = [len(turn_swept_cells(cell, 0, 1, piv, p))
+                     for p in (0.0, 0.03, 0.1, 0.2, 0.3, 0.4143, 0.5, 0.7, 0.9)]
+            self.assertEqual(sizes, sorted(sizes, reverse=True), piv)
+            self.assertLessEqual(sizes[-1], 2)
+
+    def test_swept_is_superset_of_sampled_geometry(self):
+        """独立算法（多边形裁剪 + 角度采样）侵入的每一格都必须在扫掠集里；漏一格，
+        引擎就会放行一步真实会撞的转动。这条曾经真漏过：负转向的弧终点算错。
+        """
+        shapes = {
+            'single': [(0, 0, 0)],
+            'domino': [(0, 0, 0), (0, 0, 1)],
+            'L': [(0, 0, 0), (0, 0, 1), (0, 1, 1)],
+        }
+        for name, cells in shapes.items():
+            for axis in range(3):
+                b, c = (axis + 1) % 3, (axis + 2) % 3
+                for pb, pc in ((0, 0), (1, 1), (3, 3)):
+                    piv = [0, 0, 0]
+                    piv[b], piv[c] = pb, pc
+                    self.assertTrue(pivot_ok(piv, axis))
+                    for sense in (1, -1):
+                        for play in (0.03, 0.2):
+                            claimed = turn_swept_cells(cells, axis, sense, tuple(piv), play)
+                            real = swept_cells_bruteforce(cells, axis, sense, tuple(piv), play,
+                                                           steps=120)
+                            self.assertTrue(real <= set(claimed),
+                                            f'{name} axis={axis} piv={piv} sense={sense} '
+                                            f'play={play} 漏格 {sorted(real - set(claimed))}')
+
+    def test_clearance_sign_matches_the_shrink_convention(self):
+        """间距 = 间隙 − 两方格内缩量：重合为 −2·half，相邻为 +play（BurrTools
+        rotationgeometry.cpp:204 的 half = (1−play)/2）。"""
+        for play in (0.03, 0.2, 0.5):
+            half = 0.5 * (1.0 - play)
+            self.assertAlmostEqual(_clearance_at(0.0, 0.5, 0.5, 0.5, 0.5, half), -2 * half)
+            self.assertAlmostEqual(_clearance_at(0.0, 0.5, 0.5, 1.5, 0.5, half), play)
+
+    def test_swept_is_tight_on_canonical_pivots(self):
+        """两个规范轴心（格心 / 格角）下扫掠集与独立采样逐格相等——不白白多挡格。"""
+        for piv, plays in (((0, 1, 1), (0.03, 0.2, 0.5)),
+                           ((0, 0, 0), (0.03, 0.2, 0.4143))):
+            for play in plays:
+                for sense in (1, -1):
+                    claimed = turn_swept_cells([(0, 0, 0)], 0, sense, piv, play)
+                    real = swept_cells_bruteforce([(0, 0, 0)], 0, sense, piv, play, steps=360)
+                    self.assertEqual(set(claimed), real, f'piv={piv} play={play} sense={sense}')
+
+    def test_arc_clears_is_sound(self):
+        """`_arc_clears` 判「通」的每一对格，独立采样也必须判全程不相交。
+
+        判「挡」允许偏保守（区间证不出分离就算撞，对应 BurrTools 的 PATH_UNDECIDED），
+        判「通」不允许出错——出错就是引擎放行了一步真实会撞的转动。
+        """
+        for play in (0.03, 0.2):
+            half = 0.5 * (1.0 - play)
+            for di2, dj2 in ((-1, -1), (1, -1), (-1, 3), (3, 3)):
+                mu, mv = (di2 + 1) / 2.0, (dj2 + 1) / 2.0
+                for sense in (1, -1):
+                    for si2 in range(-5, 6):
+                        for sj2 in range(-5, 6):
+                            if (si2 & 1) != (di2 & 1) or (sj2 & 1) != (dj2 & 1):
+                                continue
+                            su, sv = (si2 + 1) / 2.0, (sj2 + 1) / 2.0
+                            if not _arc_clears(mu, mv, su, sv, sense, half):
+                                continue
+                            self.assertTrue(
+                                squares_clear_over_arc(mu, mv, su, sv, sense, play),
+                                f'play={play} 动格({di2},{dj2}) 静格({si2},{sj2}) '
+                                f'sense={sense}：区间认证判通，采样判撞')
 
 
 class TestRotations(unittest.TestCase):

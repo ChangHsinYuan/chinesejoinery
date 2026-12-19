@@ -59,7 +59,7 @@
       "bed_contact_cm2": 19.641,
       "bridge_cm2": 0.0,
       "long_axis": "z",
-      "roll_deg": 180
+      "roll_deg": 0
     },
     {
       "step": "step4",
@@ -173,7 +173,7 @@
       "bed_contact_cm2": 17.611,
       "bridge_cm2": 0.0,
       "long_axis": "y",
-      "roll_deg": 270
+      "roll_deg": 180
     },
     {
       "step": "step10",

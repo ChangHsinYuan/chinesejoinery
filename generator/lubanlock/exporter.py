@@ -10,10 +10,12 @@
   （可选依赖，缺失时报清晰错误）。
 """
 import json
+import math
 import os
 import uuid
 import zipfile
 
+from .disasm import XYZ, _orientations
 from .printability import (
     eroded_grid,
     grid_to_tris,
@@ -46,7 +48,36 @@ def _new_uuid():
     return str(uuid.uuid4())
 
 
+def _anchor_at_origin(cells, unit):
+    """需要时才把一件平移到最小角，返回 (格集, 加回用的毫米偏移)。
+
+    eroded_grid 的切点轴从 0 起算，负坐标不在定义域内。已经非负的件**原样返回**（origin 为
+    0）：保持原坐标与三角顺序，入库 STL / 整锁 STL 逐字节稳定。只有本来画不出来的负坐标件
+    才走归零这条路（print_pose 的并列滚转已按容差取最小 k，归零不再影响姿态选择）。
+    """
+    vox = [tuple(int(v) for v in c) for c in cells]
+    if all(min(c) >= 0 for c in vox):
+        return vox, (0.0, 0.0, 0.0)
+    lo = tuple(min(c[a] for c in vox) for a in range(3))
+    return ([(c[0] - lo[0], c[1] - lo[1], c[2] - lo[2]) for c in vox],
+            tuple(v * unit for v in lo))
+
+
 # --------------------------------------------------------------------- STL
+
+def count_turn_steps(puzzle):
+    """这道锁的拆解序列里有几个 90° 转动步（0 = 全程只平移）。只读 JSON，不跑求解器。
+
+    读的序列与 `_assembly_steps` 的优先级一致：`provenance.plan_moves` 优先，其次
+    `solution.general.steps`。
+    """
+    seq = (puzzle.get('provenance') or {}).get('plan_moves') or []
+    if not seq:
+        gen = (puzzle.get('solution') or {}).get('general') or {}
+        if gen.get('complete'):
+            seq = gen.get('steps') or []
+    return sum(1 for mv in seq if mv.get('direction') == 'turn')
+
 
 def export_stl(puzzle, outdir, *, unit=10.0, clearance=0.15, prefix='step'):
     """把 puzzle 的每件写成打印姿态二进制 STL + report.json。返回 info dict。"""
@@ -66,6 +97,13 @@ def export_stl(puzzle, outdir, *, unit=10.0, clearance=0.15, prefix='step'):
         files.append(os.path.join(outdir, fname))
     report = {'id': puzzle.get('id'), 'name': puzzle.get('name'),
               'unit_mm': unit, 'clearance_mm': clearance, 'pieces': entries}
+    turns = count_turn_steps(puzzle)
+    if turns:
+        # 只在真的有转动步时才写这两个键：入库产物的 report.json 因此逐字节不变
+        report['assembly_turn_steps'] = turns
+        report['assembly_warning'] = (
+            f'拆解序列含 {turns} 个 90° 转动步：逐件的尺寸/桥接/床面指标只看件自身几何，'
+            '不含「件能在笼内转起来」这一项，打印前请确认装配间隙撑得住转动扫掠')
     report_path = os.path.join(outdir, 'report.json')
     with open(report_path, 'w', encoding='utf-8') as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
@@ -83,8 +121,11 @@ def export_assembled_stl(puzzle, path, *, unit=10.0, clearance=0.15):
     pieces = assembled_cells(puzzle)
     tris = []
     for cells in pieces:
-        cuts, filled = eroded_grid(cells, unit, clearance)
-        tris.extend(grid_to_tris(cuts, filled))
+        anchored, origin = _anchor_at_origin(cells, unit)
+        cuts, filled = eroded_grid(anchored, unit, clearance)
+        # 每件各自归零建网格，再用 origin 放回装配坐标——件与件之间的相对位置必须保住
+        tris.extend([[(p[0] + origin[0], p[1] + origin[1], p[2] + origin[2]) for p in t]
+                     for t in grid_to_tris(cuts, filled)])
     xs = [p[0] for t in tris for p in t]
     ys = [p[1] for t in tris for p in t]
     zs = [p[2] for t in tris for p in t]
@@ -333,15 +374,46 @@ def _approach_animation_plan(puzzle):
     return plan
 
 
-def _assembly_steps(puzzle, *, travel=95.0, unit=10.0):
-    """拼装动画步骤（拆解的逆过程），支持同向多件组步。
+def _turn_matrix(axis, theta):
+    """绕平行于 e_axis 的直线转 theta 弧度（右手；(a,b,c) 取轮换序）。
 
-    优先用求解器的单件直接脱出序列；组步才能拆的锁（单件脱出序为 0）退回
-    provenance.plan_moves，把拆解计划倒放：组步里的件一起滑入 / 滑回。
-    返回 {'source': 'solver'|'plan', 'initial': [(idx, 偏移mm)],
-          'steps': [{'group': [idx...], 'direction': 方向名, 'vec': 脱出方向,
-                     'from': [每件起始偏移mm], 'to': [每件结束偏移mm],
-                     'kind': 'place'|'slide', 'cells': 滑格数(仅 slide)}]}
+    theta = ±π/2 时与 pieces.QUARTER_TURNS[axis][±1] 重合（sense=+1 是 e_b→e_c 的
+    正转，见 pieces.py:94），所以这里插值出来的中间位形和引擎判合法用的那条弧线同解。
+    """
+    b, c = (axis + 1) % 3, (axis + 2) % 3
+    co, si = math.cos(theta), math.sin(theta)
+    m = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+    m[axis][axis] = 1.0
+    m[b][b], m[b][c] = co, -si
+    m[c][b], m[c][c] = si, co
+    return m
+
+
+def _rotated(ts, mat, pivot):
+    """把三角形列表绕「过 pivot、平行于 mat 那个轴」的直线转（沿轴分量不变）。"""
+    out = []
+    for a, b, c in ts:
+        tri = []
+        for p in (a, b, c):
+            d0, d1, d2 = p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]
+            tri.append((pivot[0] + mat[0][0] * d0 + mat[0][1] * d1 + mat[0][2] * d2,
+                        pivot[1] + mat[1][0] * d0 + mat[1][1] * d1 + mat[1][2] * d2,
+                        pivot[2] + mat[2][0] * d0 + mat[2][1] * d1 + mat[2][2] * d2))
+        out.append(tri)
+    return out
+
+
+def _assembly_steps(puzzle, *, travel=95.0, unit=10.0):
+    """拼装动画步骤（拆解的逆过程），支持同向多件组步与 90° 转动步。
+
+    拆解序列三个来源，按优先级，第一个能用就用它（v1.0 的动画因此逐字节不变）：
+    `solver` = 单件直接脱出序；`plan` = `provenance.plan_moves` 倒放（非组步拆不开的锁）；
+    `general` = `solution.general.steps` 倒放（v2 内核 BurrTools 口径，转动步走这里）。
+    返回 {'source', 'initial': [(idx, 偏移mm)], 'initial_r': [朝向编号],
+          'steps': [{'group', 'direction', 'vec', 'from', 'to', 'kind',
+                    'r_from', 'r_to', 'cells'?, 'turn'?}]}
+    `kind` 取 place / slide / turn；平移类步骤两端朝向相同（r_from == r_to）；转动步骤
+    带 `turn = {'axis', 'sense', 'pivot2'}`，其中 `sense` 已经是倒放方向（= −拆解方向）。
     """
     from .fastsolver import BitSolver
     from .solver import DIRECTIONS
@@ -356,17 +428,31 @@ def _assembly_steps(puzzle, *, travel=95.0, unit=10.0):
             steps.append({
                 'group': [idx], 'direction': dname, 'vec': d,
                 'from': [(travel * d[0], travel * d[1], travel * d[2])],
-                'to': [(0.0, 0.0, 0.0)], 'kind': 'place',
+                'to': [(0.0, 0.0, 0.0)], 'kind': 'place', 'r_from': [0], 'r_to': [0],
             })
-        return {'source': 'solver', 'initial': [], 'steps': steps}
+        return {'source': 'solver', 'initial': [], 'initial_r': [], 'steps': steps}
     plan_moves = (puzzle.get('provenance') or {}).get('plan_moves') or []
-    if not plan_moves:
-        raise ValueError('no direct-escape order or plan_moves; cannot build assembly animation')
+    gen = (puzzle.get('solution') or {}).get('general') or {}
+    if plan_moves:
+        seq, source = plan_moves, 'plan'
+    elif gen.get('complete') and gen.get('steps'):
+        seq, source = gen['steps'], 'general'
+    else:
+        raise ValueError('no direct-escape order, plan_moves or solution.general.steps; '
+                         'cannot build assembly animation')
     idx_of = {pid: i for i, pid in enumerate(ids)}
     offsets = [(0, 0, 0)] * n
+    orient = [0] * n
     escaped = set()
     events = []
-    for mv in plan_moves:
+    for mv in seq:
+        if mv['direction'] == 'turn' and mv.get('turn'):
+            t = mv['turn'][0]
+            i = idx_of[t['piece']]
+            events.append({'kind': 'turn', 'group': [i], 'turn': t})
+            offsets[i] = tuple(offsets[i][a] + t['drel'][a] for a in range(3))
+            orient[i] = t['r_to']
+            continue
         names = list(mv['pieces']) if 'pieces' in mv else [mv['piece']]
         group = [idx_of[pid] for pid in names]
         dname = mv['direction']
@@ -374,7 +460,8 @@ def _assembly_steps(puzzle, *, travel=95.0, unit=10.0):
         spec = mv.get('steps')
         if spec == 'escape':
             events.append({'kind': 'escape', 'group': group, 'direction': dname,
-                           'vec': d, 'offsets': [offsets[i] for i in group]})
+                           'vec': d, 'offsets': [offsets[i] for i in group],
+                           'r': [orient[i] for i in group]})
             escaped.update(group)
         else:
             k = int(spec)
@@ -382,38 +469,57 @@ def _assembly_steps(puzzle, *, travel=95.0, unit=10.0):
                 o = offsets[i]
                 offsets[i] = (o[0] + d[0] * k, o[1] + d[1] * k, o[2] + d[2] * k)
             events.append({'kind': 'slide', 'group': group, 'direction': dname,
-                           'vec': d, 'cells': k})
+                           'vec': d, 'cells': k, 'r': [orient[i] for i in group]})
     cur = {i: (offsets[i][0] * unit, offsets[i][1] * unit, offsets[i][2] * unit)
            for i in range(n) if i not in escaped}
     initial = [(i, cur[i]) for i in sorted(cur)]
+    initial_r = [orient[i] for i in sorted(cur)]
+    cur_r = {i: orient[i] for i in cur}
     steps = []
     for ev in reversed(events):
+        if ev['kind'] == 'turn':
+            i = ev['group'][0]
+            t = ev['turn']
+            here = cur[i]
+            back = tuple(t['drel'][a] * unit for a in range(3))
+            pre = tuple(here[a] - back[a] for a in range(3))
+            steps.append({'group': [i], 'direction': 'turn', 'vec': (0, 0, 0),
+                          'from': [here], 'to': [pre], 'kind': 'turn',
+                          'r_from': [t['r_to']], 'r_to': [t['r_from']],
+                          'turn': {'axis': t['axis_index'], 'sense': -t['sense'],
+                                   'pivot2': list(t['pivot2'])}})
+            cur[i], cur_r[i] = pre, t['r_from']
+            continue
         d = ev['vec']
         if ev['kind'] == 'escape':
-            frm, to = [], []
+            frm, to, r_step = [], [], []
             for pos, i in enumerate(ev['group']):
                 o = ev['offsets'][pos]
                 base = (o[0] * unit, o[1] * unit, o[2] * unit)
                 frm.append((base[0] + d[0] * travel, base[1] + d[1] * travel,
                             base[2] + d[2] * travel))
                 to.append(base)
-                cur[i] = base
+                r_step.append(ev['r'][pos])
+                cur[i], cur_r[i] = base, ev['r'][pos]
             steps.append({'group': list(ev['group']), 'direction': ev['direction'],
-                          'vec': d, 'from': frm, 'to': to, 'kind': 'place'})
+                          'vec': d, 'from': frm, 'to': to, 'kind': 'place',
+                          'r_from': list(r_step), 'r_to': list(r_step)})
         else:
             k = ev['cells']
-            frm, to = [], []
+            frm, to, r_step = [], [], []
             for i in ev['group']:
                 start = cur[i]
                 end = (start[0] - d[0] * k * unit, start[1] - d[1] * k * unit,
                        start[2] - d[2] * k * unit)
                 frm.append(start)
                 to.append(end)
+                r_step.append(cur_r[i])
                 cur[i] = end
             steps.append({'group': list(ev['group']), 'direction': ev['direction'],
                           'vec': d, 'from': frm, 'to': to, 'kind': 'slide',
-                          'cells': k})
-    return {'source': 'plan', 'initial': initial, 'steps': steps}
+                          'cells': k, 'r_from': list(r_step), 'r_to': list(r_step)})
+    return {'source': source, 'initial': initial, 'initial_r': initial_r,
+            'steps': steps}
 
 
 def _step_names(step, ids, sep='、'):
@@ -435,8 +541,13 @@ def export_gif(puzzle, path, *, unit=10.0, clearance=0.15, width=640, height=520
     pieces = assembled_cells(puzzle)
     ids = [p['id'] for p in puzzle['pieces']]
     n = len(pieces)
-    tris = []
+    anchored, origins = [], []
     for cells in pieces:
+        cells0, origin = _anchor_at_origin(cells, unit)
+        anchored.append(cells0)
+        origins.append(origin)
+    tris = []
+    for cells in anchored:
         cuts, filled = eroded_grid(cells, unit, clearance)
         tris.append(grid_to_tris(cuts, filled))
     anim = _assembly_steps(puzzle, travel=travel, unit=unit)
@@ -473,7 +584,8 @@ def export_gif(puzzle, path, *, unit=10.0, clearance=0.15, width=640, height=520
         return v, right, upc
 
     v, right, upc = basis(view)
-    all_pts = np.array([p for t in tris for tri in t for p in tri], float)
+    all_pts = np.array([tuple(p[a] + origins[i][a] for a in range(3))
+                        for i, t in enumerate(tris) for tri in t for p in tri], float)
     sx, sy = all_pts @ right, all_pts @ upc
     m = 0.16 * max(sx.max() - sx.min(), sy.max() - sy.min())
     bounds = (sx.min() - m, sx.max() + m, sy.min() - m, sy.max() + m)
@@ -518,6 +630,25 @@ def export_gif(puzzle, path, *, unit=10.0, clearance=0.15, width=640, height=520
     def shifted(ts, off):
         return [[(p[0] + off[0], p[1] + off[1], p[2] + off[2]) for p in t] for t in ts]
 
+    def _placed_off(off, idx):
+        """网格是按最小角建的，摆回去时要连 origin 一起加。"""
+        o = origins[idx]
+        return (off[0] + o[0], off[1] + o[1], off[2] + o[2])
+
+    orient_cache, mesh_cache = {}, {}
+
+    def mesh_of(idx, r):
+        """件 idx 朝向 r 的网格。r=0 就是装配态，直接用 tris 里现成的那一份。"""
+        if r == 0:
+            return tris[idx]
+        key = (idx, r)
+        if key not in mesh_cache:
+            if idx not in orient_cache:
+                orient_cache[idx] = _orientations(anchored[idx], True)
+            cuts, filled = eroded_grid(orient_cache[idx][r], unit, clearance)
+            mesh_cache[key] = grid_to_tris(cuts, filled)
+        return mesh_cache[key]
+
     def compose(placed, caption, counter, hint=''):
         img = Image.new('RGB', (width, height), bg)
         img.paste(render(placed), (0, head))
@@ -534,10 +665,32 @@ def export_gif(puzzle, path, *, unit=10.0, clearance=0.15, width=640, height=520
 
     frames = []
     placed_ids = []
-    cur_off = {}
-    for idx, off in anim['initial']:
+    cur_off, cur_r = {}, {}
+    for pos, (idx, off) in enumerate(anim['initial']):
         placed_ids.append(idx)
         cur_off[idx] = off
+        cur_r[idx] = anim['initial_r'][pos]
+
+    def placed_tris(step=None, e=0.0):
+        """当前帧每件的三角形（含颜色）。转动步里的件绕固定轴线纯转，不平移。"""
+        out = []
+        for j in placed_ids:
+            if (step is not None and step['kind'] == 'turn'
+                    and j == step['group'][0]):
+                tn = step['turn']
+                mat = _turn_matrix(tn['axis'], e * tn['sense'] * (math.pi / 2))
+                # pivot2 写在未平移的 base 帧（disasm._turns_for 的约定），件转过之后还滑开过
+                # 一段，转轴就得跟着那段偏移走——to 是转动发生时的偏移
+                to = step['to'][0]
+                pivot = [tn['pivot2'][a] * unit / 2 + to[a] for a in range(3)]
+                base = shifted(mesh_of(j, step['r_from'][0]),
+                               _placed_off(step['from'][0], j))
+                out.append((_rotated(base, mat, pivot), colors[j]))
+            else:
+                out.append((shifted(mesh_of(j, cur_r[j]), _placed_off(cur_off[j], j)),
+                            colors[j]))
+        return out
+
     for step_no, step in enumerate(steps, start=1):
         group = step['group']
         if step['kind'] == 'place':
@@ -550,6 +703,11 @@ def export_gif(puzzle, path, *, unit=10.0, clearance=0.15, width=640, height=520
             cells = step['cells']
             caption = (f'第{step_no}步 · {names} 一起滑回 {cells} 格' if cjk
                        else f'Step {step_no}: slide {names} back {cells} cells')
+        elif step['kind'] == 'turn':
+            tn = step['turn']
+            ang = '顺时针' if tn['sense'] < 0 else '逆时针'
+            caption = (f'第{step_no}步 · {names} 绕 {XYZ[tn["axis"]]} 轴{ang}转 90°' if cjk
+                       else f'Step {step_no}: rotate {names} 90 deg about {XYZ[tn["axis"]]}')
         elif len(group) == 1:
             caption = (f'第{step_no}步 · 放入 {names}' if cjk
                        else f'Step {step_no}: place {names}')
@@ -559,17 +717,19 @@ def export_gif(puzzle, path, *, unit=10.0, clearance=0.15, width=640, height=520
         placed_n = len(placed_ids)
         hint = (f'已就位：{placed_n} / {n}' if cjk else f'placed {placed_n} / {n}')
         counter = f'{placed_n} / {n}'
+        for pos, idx in enumerate(group):
+            cur_r[idx] = step['r_from'][pos]
         for k in range(move_frames):
             t = k / move_frames
             e = t * t * (3 - 2 * t)
             for pos, idx in enumerate(group):
                 fr, to = step['from'][pos], step['to'][pos]
                 cur_off[idx] = tuple(fr[a] + (to[a] - fr[a]) * e for a in range(3))
-            tl = [(shifted(tris[j], cur_off[j]), colors[j]) for j in placed_ids]
-            frames.append(compose(tl, caption, counter))
+            frames.append(compose(placed_tris(step, e), caption, counter))
         for pos, idx in enumerate(group):
             cur_off[idx] = step['to'][pos]
-        tl = [(shifted(tris[j], cur_off[j]), colors[j]) for j in placed_ids]
+            cur_r[idx] = step['r_to'][pos]
+        tl = placed_tris()
         for _ in range(hold_frames if step_no < n_steps else hold_frames + 5):
             frames.append(compose(tl, caption, counter, hint))
     if cjk:
@@ -589,4 +749,5 @@ def export_gif(puzzle, path, *, unit=10.0, clearance=0.15, width=640, height=520
             order.extend(ids[idx] for idx in step['group'])
     return {'path': path, 'n_frames': gif_frames, 'rendered_frames': len(frames),
             'order': order, 'source': anim['source'],
+            'n_turns': sum(1 for st in steps if st['kind'] == 'turn'),
             'size_bytes': os.path.getsize(path)}

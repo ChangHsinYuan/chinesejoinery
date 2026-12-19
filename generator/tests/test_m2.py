@@ -99,10 +99,17 @@ class TestPrintability(unittest.TestCase):
         for entry in report['pieces']:
             rep = piece_report(ref[entry['piece']], 10.0, 0.15)
             for key in ('voxels', 'size_mm', 'tris', 'closed', 'oriented',
-                        'volume_cm3', 'long_axis', 'roll_deg', 'bridge_cm2'):
+                        'volume_cm3', 'long_axis', 'bridge_cm2'):
                 self.assertEqual(rep[key], entry[key], f'{entry["piece"]}.{key}')
             # 根报告 bed 保留 2 位，新版四舍五入到 3 位，差 < 0.01
             self.assertAlmostEqual(rep['bed_contact_cm2'], entry['bed_contact_cm2'], delta=0.01)
+            # roll_deg：根脚本那版 print_pose 精确比浮点，824 的 0° 与 90° 床面 9.731 cm²、
+            # 桥接 0 物理等分（只差求和噪声），根脚本挑到 90；新版并列取最小 k 得 0。
+            # 975 的并列是 180° 与 270°，最小 k 落在 180°，与根报告一致。
+            if entry['piece'] == '824':
+                self.assertEqual((entry['roll_deg'], rep['roll_deg']), (90, 0))
+            else:
+                self.assertEqual(rep['roll_deg'], entry['roll_deg'], f'{entry["piece"]}.roll_deg')
 
     def test_bridge_rejected(self):
         self.assertTrue(is_connected(BRIDGE_PIECE))

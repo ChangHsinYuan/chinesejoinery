@@ -19,9 +19,9 @@
       "oriented": true,
       "volume_cm3": 13.26,
       "bed_contact_cm2": 7.761,
-      "bridge_cm2": 1.0,
+      "bridge_cm2": 0.97,
       "long_axis": "z",
-      "roll_deg": 90
+      "roll_deg": 0
     },
     {
       "step": "step2",
@@ -211,7 +211,7 @@
       "bed_contact_cm2": 2.881,
       "bridge_cm2": 0.97,
       "long_axis": "x",
-      "roll_deg": 90
+      "roll_deg": 0
     },
     {
       "step": "step12",
@@ -230,7 +230,7 @@
       "bed_contact_cm2": 3.851,
       "bridge_cm2": 0.0,
       "long_axis": "z",
-      "roll_deg": 270
+      "roll_deg": 90
     }
   ]
 }

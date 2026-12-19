@@ -29,7 +29,7 @@ FAMILY_BURR6 = 'burr6'
 FAMILY_BURR9 = 'burr9'
 FAMILY_BURR10 = 'burr10'
 FAMILY_BURR11 = 'burr11'
-GENERATOR_VERSION = '0.5'
+GENERATOR_VERSION = '0.6'
 
 # 经典六杆骨架（与 chinesejoinery 六根锁排布一致）：
 # slot = (axis, lo_a, lo_b)；a、b 是除 axis 外按升序的另外两轴，截面 = [lo, lo+1]^2

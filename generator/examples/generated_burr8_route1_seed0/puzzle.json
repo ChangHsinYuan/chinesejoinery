@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1",
+  "schema_version": "0.2",
   "id": "gen-burr8-seed0-L6_4666-4",
   "name": "burr8 8-rod lock (L6_4666#4)",
   "provenance": {
@@ -185,7 +185,7 @@
         "bed_contact_cm2": 8.731,
         "bridge_cm2": 0.97,
         "long_axis": "x",
-        "roll_deg": 90
+        "roll_deg": 0
       },
       "p88ff6a11": {
         "voxels": 20,
@@ -281,7 +281,7 @@
         "bed_contact_cm2": 9.761,
         "bridge_cm2": 0.97,
         "long_axis": "y",
-        "roll_deg": 270
+        "roll_deg": 0
       }
     },
     "print": {

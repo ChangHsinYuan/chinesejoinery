@@ -18,6 +18,7 @@ from collections import Counter
 
 from . import generator as G
 from .assembler import EnumerationTimeout
+from .disasm import Board, OutOfRangeError, Rules, disassemble
 from .generator import RodSkeleton, generate_puzzle
 from .pieces import is_connected
 from .printability import piece_report
@@ -26,6 +27,7 @@ from .solver import solve_level
 KNOWN_RODS = {6: G.FAMILY_BURR6, 9: G.FAMILY_BURR9, 10: G.FAMILY_BURR10,
               11: G.FAMILY_BURR11}
 ROUTES = ('auto', 'structured', 'free')
+MOVES_MODES = ('strict', 'group')
 
 _DIR_VECS = {'+x': (1, 0, 0), '-x': (-1, 0, 0), '+y': (0, 1, 0),
              '-y': (0, -1, 0), '+z': (0, 0, 1), '-z': (0, 0, -1)}
@@ -697,8 +699,43 @@ def _full_disassembly_plan(pieces, max_depth=20, max_states=200_000, deadline=No
     return plan, ''
 
 
+def _rules_for(mode):
+    if mode == 'strict':
+        return Rules.strict()
+    if mode == 'group':
+        return Rules()
+    raise ValueError(f'unknown moves mode {mode!r}, expected one of {MOVES_MODES}')
+
+
+def _general_disassembly_plan(pieces, mode, max_depth=20, max_states=200_000, deadline=None):
+    """BurrTools 口径的拆解计划：一步可带多件，目标是分裂而不是单件脱出。
+
+    与 _full_disassembly_plan 同契约返回 (plan, err)，plan = [(件索引 tuple, 方向, 格数)]，
+    格数 None 表示该组整体离板。树上「被抽出组自己的内部拆解」不进动画脚本
+    （那些件已经不在板上了），只记进 solution.general.tree。
+    """
+    board = Board.from_pieces([sorted(p) for p in pieces])
+    try:
+        sep = disassemble(board, _rules_for(mode), max_depth=max_depth,
+                          max_states=max_states, deadline=deadline)
+    except (OutOfRangeError, RuntimeError) as exc:
+        return None, str(exc)
+    if sep is None:
+        if deadline is not None and time.time() >= deadline:
+            return None, 'deadline'
+        return None, 'not_disassemblable'
+    plan = [(tuple(mv.movers), mv.direction, None if mv.removed else mv.steps)
+            for mv in sep.flat_path()]
+    gone = {p for group, _d, k in plan if k is None for p in group}
+    for p in range(len(pieces)):
+        if p not in gone:
+            plan.append(((p,), '+x', None))
+    return plan, ''
+
+
 def _strict_eval(pieces, *, require_unique, max_bridge_cm2, min_bed_cm2=0.0,
-                 unit=10.0, clearance=0.15, min_piece_cells=0, deadline=None):
+                 unit=10.0, clearance=0.15, min_piece_cells=0, moves='strict',
+                 deadline=None):
     """严格复评：求解器 + 唯一装配 + 完整拆解 + 可打印性网格。
 
     返回 (result | None, reject_reason, metrics)，result = (pcs, metrics, plan, reports)。
@@ -706,6 +743,9 @@ def _strict_eval(pieces, *, require_unique, max_bridge_cm2, min_bed_cm2=0.0,
     拆解计划每解一步查一次，其余阶段之间查一次，避免一个候选把 --time-limit 拖几十倍。
     min_piece_cells：单件最少格数，先于其他检查判（实测 13 杆 seed 0 有件被削到只剩 1 格，
     一个 9.7 mm 立方——六面都有人挡着所以锁得住，但手指捏不住）；传 0 关闭。
+    moves='strict' 用 v1.0 的单件口径出拆解计划；moves='group' 用 disasm 的 BurrTools
+    口径（一步带多件 + 分裂递归）。keyed / level≥1 这两关始终按单件口径判，
+    所以 group 只会让「拆得完」这一关变松，不会让锁变简单。
     """
     pcs = [sorted(p) for p in pieces]
     if deadline is not None and deadline - time.time() < 1.0:
@@ -725,7 +765,10 @@ def _strict_eval(pieces, *, require_unique, max_bridge_cm2, min_bed_cm2=0.0,
         return None, str(metrics.get('reject') or 'rejected'), metrics
     if deadline is not None and deadline - time.time() < 1.0:
         return None, 'deadline', metrics
-    plan, err = _full_disassembly_plan(pcs, deadline=deadline)
+    if moves == 'strict':
+        plan, err = _full_disassembly_plan(pcs, deadline=deadline)
+    else:
+        plan, err = _general_disassembly_plan(pcs, moves, deadline=deadline)
     if plan is None:
         if err == 'deadline':
             return None, 'deadline', metrics
@@ -889,7 +932,8 @@ def _finalize(pieces, skel, plan, metrics, reports, *, seed, rods, route_used, s
 
 
 def generate_nrod(rods, *, seed=0, route='auto', time_limit=60.0,
-                  require_unique=None, min_piece_cells=None, printable=True,
+                  require_unique=None, min_piece_cells=None, moves='strict',
+                  printable=True,
                   unit=10.0, clearance=0.15, max_bridge_cm2=None,
                   min_bed_cm2=0.0, name=None, verbose=False):
     """生成 N 杆鲁班锁 puzzle.json。
@@ -901,10 +945,14 @@ def generate_nrod(rods, *, seed=0, route='auto', time_limit=60.0,
     （实际生效值写进 provenance.generation.require_unique）。
     min_piece_cells=None 时取默认门槛 _MIN_PIECE_CELLS（4 格 = 一整个 2×2 断面），
     小于门槛的候选在复评开头就以 tiny_piece 拒收；传 0 关闭。
+    moves='strict'（默认）按 v1.0 的单件口径要求完整拆解；moves='group' 按 BurrTools
+    口径（一步可同时带多件、目标是分裂）要求，能收下单件口径判死的锁。
     返回 (puzzle, info)；预算用完仍无解时抛 RuntimeError。
     """
     if isinstance(rods, bool) or not isinstance(rods, int):
         raise ValueError(f'rods must be an integer, got {rods!r}')
+    if moves not in MOVES_MODES:
+        raise ValueError(f'moves must be one of {MOVES_MODES}, got {moves!r}')
     if min_piece_cells is not None:
         if isinstance(min_piece_cells, bool) or not isinstance(min_piece_cells, int):
             raise ValueError(f'min_piece_cells must be an integer or None, '
@@ -924,6 +972,10 @@ def generate_nrod(rods, *, seed=0, route='auto', time_limit=60.0,
             raise ValueError(
                 f'{rods} rods is a built-in family (direct dispatch); '
                 'min_piece_cells only applies to other rod counts')
+        if moves != 'strict':
+            raise ValueError(
+                f'{rods} rods is a built-in family (direct dispatch); '
+                'moves only applies to other rod counts')
         return generate_puzzle(
             seed=seed, family=KNOWN_RODS[rods], require_unique=require_unique,
             printable=printable, unit=unit, clearance=clearance,
@@ -944,7 +996,8 @@ def generate_nrod(rods, *, seed=0, route='auto', time_limit=60.0,
     strict_cfg = {'require_unique': bool(require_unique),
                   'max_bridge_cm2': max_bridge_cm2,
                   'min_bed_cm2': min_bed_cm2, 'unit': unit,
-                  'clearance': clearance, 'min_piece_cells': cells_floor}
+                  'clearance': clearance, 'min_piece_cells': cells_floor,
+                  'moves': moves}
     hit = None
     if route == 'structured':
         hit = _search_structured(rods, rng, stats, deadline, strict_cfg,
@@ -975,6 +1028,7 @@ def generate_nrod(rods, *, seed=0, route='auto', time_limit=60.0,
         'pre_moves': 0,
         'require_unique': bool(require_unique),
         'min_piece_cells': cells_floor,
+        'moves': moves,
         'route': hit['route'],
         'dims': list(sk.dims),
         'slots': [list(s) for s in sk.slots],

@@ -18,6 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from lubanlock import assembled_cells, eroded_grid, grid_to_tris, load_puzzle
+from lubanlock.disasm import XYZ
 from lubanlock.exporter import PIECE_PALETTE, _assembly_steps
 from lubanlock.pieces import bbox_span
 from lubanlock.printability import piece_report
@@ -244,7 +245,15 @@ for ti, tile in enumerate(tiles):
         step = tile['step']
         names = '、'.join(ids[j] for j in step['group'])
         vec_txt = '(%+d,%+d,%+d)' % tuple(-v for v in step['vec'])
-        if step['kind'] == 'slide':
+        if step['kind'] == 'turn':
+            tn = step['turn']
+            ang = '顺时针' if tn['sense'] < 0 else '逆时针'
+            title_txt = f'第{step_no}步 · {names} 绕 {XYZ[tn["axis"]]} 轴{ang}转 90°'
+            sub_txt = (f'转轴过 {XYZ[(tn["axis"] + 1) % 3]}={tn["pivot2"][(tn["axis"] + 1) % 3] / 2:g} '
+                       f'{XYZ[(tn["axis"] + 2) % 3]}={tn["pivot2"][(tn["axis"] + 2) % 3] / 2:g}'
+                       f'（缩略图按装配朝向画，不转）'
+                       f'· 已就位 {len(tile["placed"])}/{n}')
+        elif step['kind'] == 'slide':
             title_txt = f'第{step_no}步 · {names} 一起滑回 {step["cells"]} 格'
             sub_txt = (f'滑回方向 {vec_txt}（脱出方向 {step["direction"]} 的反向）'
                        f'· 已就位 {len(tile["placed"])}/{n}')

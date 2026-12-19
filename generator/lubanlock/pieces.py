@@ -1,4 +1,5 @@
-"""2×2×L 柱形零件：旋转规范化、连通性、von Känel 编号、零件库枚举。
+"""2×2×L 柱形零件：旋转规范化、连通性、von Känel 编号、零件库枚举，
+外加 90° 转动几何（turn_cells / turn_swept_cells，给 disasm 的 case 3 用）。
 
 坐标约定：
 - 零件用体素集合表示，局部坐标任意；canonical_cells 先各自归一化到最小角 (0,0,0)；
@@ -13,6 +14,7 @@
 """
 import hashlib
 import itertools
+import math
 
 FULL_BAR_6 = frozenset(
     (x, y, z) for x in range(2) for y in range(2) for z in range(6)
@@ -81,6 +83,187 @@ def canonical_cells(cells):
         if best is None or t < best:
             best = t
     return best
+
+
+# ---------------------------------------------------------------- quarter turns
+
+_E3 = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
+
+
+def _quarter_turn_mats():
+    """每个轴两个 90° 矩阵：QUARTER_TURNS[axis][sense]。sense=+1 是 e_b→e_c 的右手正转。
+
+    只收 90°：180° 与「转而不换面内轴」的恒等都不在其中，与 BurrTools 一致
+    （movementanalysator.cpp:1465 只枚举 quarter turn）。
+    """
+    out = {}
+    for a in range(3):
+        b, c = (a + 1) % 3, (a + 2) % 3
+        ea, ec = _E3[a], _E3[c]
+        neg_ec = tuple(-v for v in ec)
+        pair = {}
+        for m in ROTATIONS24:
+            if tuple(m[row][a] for row in range(3)) != ea:
+                continue
+            cb = tuple(m[row][b] for row in range(3))
+            if cb == ec:
+                pair[+1] = m
+            elif cb == neg_ec:
+                pair[-1] = m
+        if len(pair) != 2:
+            raise RuntimeError(f'quarter turns about axis {a} incomplete: {sorted(pair)}')
+        out[a] = pair
+    return out
+
+
+QUARTER_TURNS = _quarter_turn_mats()
+
+
+def pivot_ok(pivot2, axis):
+    """轴线上一点的合法奇偶：面内两个二倍坐标同奇偶（偶=过格角，奇=过格心）。
+
+    棱中点（一奇一偶）将格点集映不到格点集上，BurrTools 直接 skip
+    （movementanalysator.cpp:1481-1483）。注意本模块的二倍坐标以「格角为偶数、
+    格心为奇数」为准（格 (i,j) 占 [i,i+1]×[j,j+1]，心在 2i+1），与 BurrTools 的
+    「格心=(2x,2y)」约定奇偶相反。
+    """
+    b, c = (axis + 1) % 3, (axis + 2) % 3
+    return ((pivot2[b] ^ pivot2[c]) & 1) == 0
+
+
+def turn_cells(cells, mat, pivot2):
+    """把体素集合绕平行于坐标轴的直线转 90°。pivot2 是二倍整数坐标，沿轴分量任意。"""
+    out = []
+    for cell in cells:
+        q = (2 * cell[0] + 1, 2 * cell[1] + 1, 2 * cell[2] + 1)
+        d = tuple(q[a] - pivot2[a] for a in range(3))
+        p = tuple(pivot2[a] + sum(mat[a][k] * d[k] for k in range(3)) for a in range(3))
+        if any(v % 2 == 0 for v in p):
+            raise ValueError('pivot parity does not map the lattice onto itself')
+        out.append(tuple((p[a] - 1) // 2 for a in range(3)))
+    return out
+
+
+# 扫掠判据用「区间认证」，与 BurrTools 同法（rotationgeometry.cpp:330 certifySegment）：
+# 两方格的分离间距是转角 θ 的 Lipschitz 函数，所以中点量到间距 cl 就证明
+# (θ − cl/L, θ + cl/L) 整段安全，剩下的两头再二分；证不出分离就按「挡」处理
+# （对应它的 PATH_UNDECIDED）。这比极坐标包络紧得多，且判「通」是可靠的。
+_SWEPT_CACHE = {}
+_HALF_PI = math.pi / 2.0
+_MIN_STEP = 1e-7          # BurrTools 的 MIN_DISPLACEMENT
+
+
+def _arc_distance(pu, pv, mu, mv, positive):
+    """点 (pu,pv) 到「(mu,mv) 绕原点转 90° 所描的弧」的距离。
+
+    直译 quarterArcDistance（rotationgeometry.cpp:691）：扫过不到 180°，所以
+    「在两条射线内侧」等价于「在扇形内」，此时距离 = |‖p‖ − r|，否则取近端点。
+    """
+    eu = -mv if positive else mv
+    ev = mu if positive else -mu
+    r = math.hypot(mu, mv)
+    rp2 = pu * pu + pv * pv
+    if r == 0:
+        return math.sqrt(rp2)
+    turn = 1.0 if positive else -1.0
+    if rp2 > 0 and turn * (mu * pv - mv * pu) >= 0 and turn * (pu * ev - pv * eu) >= 0:
+        return abs(math.sqrt(rp2) - r)
+    return math.sqrt(min((pu - mu) ** 2 + (pv - mv) ** 2,
+                         (pu - eu) ** 2 + (pv - ev) ** 2))
+
+
+def _clearance_at(theta, cu, cv, su, sv, half):
+    """动方格（初始心 (cu,cv)）转到 theta 时与静方格（心 (su,sv)）的分离间距下界。
+
+    取四条边法向支持区间间隙的最大值：>0 = 一定分离，≤0 = 接触或重叠。只看边法向
+    是真实距离的下界（角对角时偏小），所以据此判「分离」是可靠的。
+    """
+    ct, st = math.cos(theta), math.sin(theta)
+    dx = ct * cu - st * cv - su
+    dy = st * cu + ct * cv - sv
+    best = -2e30
+    for nx, ny in ((ct, st), (-st, ct), (1.0, 0.0), (0.0, 1.0)):
+        ha = half * (abs(nx * ct + ny * st) + abs(st * nx - ct * ny))
+        gap = abs(nx * dx + ny * dy) - ha - half * (abs(nx) + abs(ny))
+        if gap > best:
+            best = gap
+    return best
+
+
+def _arc_clears(cu, cv, su, sv, sense, half):
+    """动方格绕原点转 90° 全程是否与静方格分离；True = 证明通畅。"""
+    rho = math.hypot(cu, cv)
+    lip = 2.0 * rho + math.hypot(su, sv) + 2.0 * half
+    todo = [(0.0, 1.0)]
+    while todo:
+        a, b = todo.pop()
+        m = 0.5 * (a + b)
+        cl = _clearance_at(sense * _HALF_PI * m, cu, cv, su, sv, half)
+        if cl <= 0.0:
+            return False
+        w = cl / lip
+        lo, hi = m - w, m + w
+        if lo <= a and hi >= b:
+            continue
+        if (b - a) * lip < _MIN_STEP:
+            return False
+        if hi < b:
+            todo.append((hi, b))
+        if lo > a:
+            todo.append((a, lo))
+    return True
+
+
+def _swept_rel(di2, dj2, sense, play):
+    """单格绕原点转 ±90° 会碰到的格集合（相对轴心的二倍偏移），逐格区间认证。
+
+    结果只依赖「该格相对轴心的位置 + 转向 + play」，与件在空间中的绝对位置无关，
+    所以按这个键缓存；一件多格的扫掠集 = 各格结果平移后的并。
+    """
+    key = (di2, dj2, int(sense), round(play, 6))
+    hit = _SWEPT_CACHE.get(key)
+    if hit is not None:
+        return hit
+    half = (1.0 - play) / 2.0
+    cu, cv = (di2 + 1) / 2.0, (dj2 + 1) / 2.0
+    # 两方格心距超过 circumradius 之和就不可能接触（rotationgeometry.cpp:746 的 hitRange）
+    reach = math.sqrt(2.0) * (1.0 - play) + 1e-6
+    rho = math.hypot(cu, cv)
+    lim = 2 * (int(math.ceil(rho * math.sqrt(2.0) + reach)) + 1)
+    out = set()
+    pu, pv = di2 & 1, dj2 & 1
+    for bi2 in range(-lim, lim + 1):
+        if (bi2 & 1) != pu:
+            continue
+        su = (bi2 + 1) / 2.0
+        for bj2 in range(-lim, lim + 1):
+            if (bj2 & 1) != pv:
+                continue
+            sv = (bj2 + 1) / 2.0
+            if _arc_distance(su, sv, cu, cv, sense > 0) > reach:
+                continue
+            if not _arc_clears(cu, cv, su, sv, 1 if sense > 0 else -1, half):
+                out.add((bi2, bj2))
+    out = frozenset(out)
+    _SWEPT_CACHE[key] = out
+    return out
+
+
+def turn_swept_cells(cells, axis, sense, pivot2, play=0.0):
+    """整件绕轴线转 90° 过程中「可能被进入」的格集合（含起止位形，保守超集）。"""
+    b, c = (axis + 1) % 3, (axis + 2) % 3
+    if not pivot_ok(pivot2, axis):
+        raise ValueError('illegal pivot parity')
+    out = set()
+    for cell in cells:
+        di2 = 2 * cell[b] - pivot2[b]
+        dj2 = 2 * cell[c] - pivot2[c]
+        for ei2, ej2 in _swept_rel(di2, dj2, sense, play):
+            cc = list(cell)
+            cc[b] = (pivot2[b] + ei2) // 2
+            cc[c] = (pivot2[c] + ej2) // 2
+            out.add((cc[0], cc[1], cc[2]))
+    return frozenset(out)
 
 
 def is_connected(cells):
