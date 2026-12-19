@@ -1,7 +1,7 @@
 # 鲁班锁生成器（generator）
 
 > 三步计划第 1 步：开源的体素互锁拼装生成器。本文是工作文档，随讨论更新。
-> 使用指南：[USAGE.md](USAGE.md)；原理与数据结构：[PRINCIPLES.md](PRINCIPLES.md)；能力边界与生成算法：[DESIGN.md](DESIGN.md)。
+> 使用指南：[USAGE.md](USAGE.md)；原理与数据结构：[PRINCIPLES.md](PRINCIPLES.md)；能力边界与生成算法：[DESIGN.md](DESIGN.md)；v2 拆解内核、盒内切块生成路线（`gen --shape free`，proper level 2/3、旋转锁）与六套生成示例：[README2.md](README2.md)。
 > 相关：`../assembly/`（第 2 步 零件装配数据集）；`../`（六根锁礼物工程，提供基准数据和打印管线）。
 
 ## <font color="#FF0000"><b>输入一个杆数，它自己设计一把锁</b></font>
@@ -18,9 +18,9 @@
 | 13 | **4/4 seed 命中，16.9–41.3 秒** | 6×6×6 / split 5+4+4，最小件 4–7 格；seed 2 那把已入库 `examples/generated_burr13_seed2/`。手动 `--unique` 加回唯一装配也能命中，只是慢（门槛之前实测：seed 0 115 秒、seed 1 140.9 秒，且 seed 0 零件集合与关唯一性时逐字段相同） |
 | 14 / 15 | 14 杆 **4/4 命中**（7.4–29.5 秒）、15 杆 **3/4 命中**（27.5–92.1 秒，seed 2 放宽到 120 秒仍未命中） | 全部落在 6×6×6 盒；14 杆最小件 5–9 格、15 杆 4–8 格（seed 2 那 502 个计划里 27 个是被门槛先刷掉的碎件）；`--unique` 那档（门槛之前实测）14 杆 seed 1 73.2 秒命中、seed 0 300 秒未命中 |
 
-瓶颈是「完整拆解」这一关，不是骨架数量（13 杆单个盒型就有 31832 个干净骨架）：13 杆 seed 0 前 4 个骨架复评的 38 个候选，拆解深度直方图是 `{1: 26, 2: 10, 3: 1, 4: 1}`——四分之三候选抽出第一根就全死。搜索侧**命中即停**已经做在三层（`_probe_terms` 返回第一个通过严格复评的候选；`_search_structured` / `_search_free` 首个命中即返回；structured 命中后不再跑 free），所以放宽预算立刻见效；也因为卡点是拆解而非唯一性，13 杆起把「要求唯一装配」改成默认关闭（`_UNIQUE_MAX_RODS = 12`，`--unique` 可强制打开）。复评最前面还有一道**最小格数门槛**（`_MIN_PIECE_CELLS = 4`，`--min-piece-cells 0` 关闭）：局部搜索会把杆削到只剩 1 格（一个 9.7 mm 立方，六面都有人挡着所以真锁得住，但手指捏不住；这颗孤零零的体素已入库为反例 `examples/generated_burr13_1cell_seed0/`），加了门槛后 12 / 13 / 14 / 15 杆的命中率一档没掉，只是个别 seed 要多种几个骨架（13 杆 seed 0 32.3 → 41.3 秒、15 杆 seed 3 47.9 → 92.1 秒）。要让 15 杆以上变稳定，得把「完整拆解」从后置过滤挪进局部搜索的目标函数（与 proper / level≥2 是同一件事）。
+瓶颈是「完整拆解」这一关，不是骨架数量（13 杆单个盒型就有 31832 个干净骨架）：13 杆 seed 0 前 4 个骨架复评的 38 个候选，拆解深度直方图是 `{1: 26, 2: 10, 3: 1, 4: 1}`——四分之三候选抽出第一根就全死。搜索侧**命中即停**已经做在三层（`_probe_terms` 返回第一个通过严格复评的候选；`_search_structured` / `_search_free` 首个命中即返回；structured 命中后不再跑 free），所以放宽预算立刻见效；也因为卡点是拆解而非唯一性，13 杆起把「要求唯一装配」改成默认关闭（`_UNIQUE_MAX_RODS = 12`，`--unique` 可强制打开）。复评最前面还有一道**最小格数门槛**（`_MIN_PIECE_CELLS = 4`，`--min-piece-cells 0` 关闭）：局部搜索会把杆削到只剩 1 格（一个 9.7 mm 立方，六面都有人挡着所以真锁得住，但手指捏不住；这颗孤零零的体素已入库为反例 `examples/generated_burr13_1cell_seed0/`），加了门槛后 12 / 13 / 14 / 15 杆的命中率一档没掉，只是个别 seed 要多种几个骨架（13 杆 seed 0 32.3 → 41.3 秒、15 杆 seed 3 47.9 → 92.1 秒）。要让 15 杆以上变稳定，得把「完整拆解」从后置过滤挪进局部搜索的目标函数（与当初 proper / level≥2 的搜索难点同源；proper level 2 / level 3 已由盒内切块路线生成，见 [README2.md](README2.md)）。
 
-还做不到的三件事：proper / level≥2（8 杆上探到 3 个第一滑合法的 proper 候选，全部拆到一半卡死）、非 2×2 截面与变截面零件、需要旋转才能拆的锁（规则只做轴对齐平移）。完整数据与原因见 [DESIGN.md](DESIGN.md) 第三节。
+能力边界（2026-12-19 更新）：本节初版写的三件「还做不到」——proper / level≥2、非 2×2 截面与任意形状、需要旋转才能拆的锁——现在都已由盒内切块路线 `gen --shape free --box 3x3x3 --pieces 3` 打通（任意形状、proper level 2 / level 3、旋转锁都有生成示例与全套导出，见 [README2.md](README2.md)）；`gen --rods N` 与内置杆族仍只生成 keyed、level 1 的 2×2×N 杆锁。盒内切块路线目前的边界：只适合小盒少量件（3×3×3 ～ 3×3×5、2–3 件，盒大或件多会组合爆炸）；level≥4 还没试过、搜索侧没有 level 驱动力；旋转走 `--rotate`（rotor 采样器只构造 1×1×L 杆绕格棱转），`--moves` 仍只有 `strict|group`；`print_pose` 只试 4 个滚转。完整数据与原因见 [DESIGN.md](DESIGN.md) 第三节与 [README2.md](README2.md)。
 
 ## 效果预览（seed 0 示例）
 
@@ -424,7 +424,7 @@ python -m lubanlock export examples/generated_seed0/puzzle.json --outdir out --s
 - **路线 1 实测**：30 个布局有候选存档（L=5 22 个、L=6 8 个），共 137 个候选；严格复评（唯一装配 + level≥1）117 个合法唯一（keyed 114 + proper 3；20 个 `not_unique` 淘汰），网格全部闭合定向（mesh_ok 137），桥接 0.97–2.97 cm²（无桥接为 0 个，≤2 的 128 个）；**完整拆解只有 21 个，全是 keyed**；3 个 proper 命中都是真 level 2（`_check` 通过）但拆到一半卡死（拆 7 步剩 3 件 / 3 步剩 6 件 / 2 步剩 7 件）。最佳为 `L6_4666#4`（见效果预览）。
 - **路线 2 实测**：100 个随机骨架全部连通；盒子分布 (5,5,5) 16 / (5,6,6) 14 / (6,6,6) 14 / (6,6,7) 7 / (5,6,7) 22 / (6,7,7) 16 / (7,7,7) 11，填充率 0.455–0.896（均值 0.657），争议格 32–64（均值 47.1）。计划引导补全 607 次评估全是松锁（600 `loose_multi_axis` + 7 `loose_single_axis`，全 level 1）——盲目拟计划几乎碰不出紧锁。局部搜索探测：keyed 试 226 次解出 44（19.5%，另 86 个差一点 = 未满足子句 0、零项 ≤1、断连 ≤1）、proper 试 59 次 0 解出（28 个接近）；31 个骨架有产出、44 个 keyed 命中；严格复评 43 个唯一合法（1 个 `not_unique`），**完整拆解 6 个**：7×7×7 (1,4,3) 179 格 8 步、5×6×6 (2,4,2) 131 格 10 步、5×6×6 (2,2,4) 126 格 8 步、5×5×5 (3,3,2) 94 格 8 步、5×6×6 (4,1,3) 124 格 9 步、5×6×7 (3,2,3) 127 格 8 步；命中尺寸覆盖全部 7 种盒子，最小件 4–20 格，桥接 0.97–2.97 cm²。导出示例为 `free21#1`（见效果预览）。
 - **可打印性**：8 杆锁都有悬空桥接（约 1 个 10×10 mm 格面 = 0.97–1.03 cm²，部分 2–3 cm²），默认 `max_bridge_cm2=0` 过不了；示例导出阈值取自身最大桥接（路线 1 = 0.999、路线 2 = 1.029），`python -m lubanlock verify examples/generated_burr8_route1_seed0/puzzle.json --max-bridge-cm2 1.0` 和 `...generated_burr8_route2_seed0/puzzle.json --max-bridge-cm2 1.03` 均 7/7 PASS（打印需支撑或放宽阈值）。
-- **proper / level≥2 仍缺**：8 杆上 proper 只拿到 3 个第一滑合法、拆不完整的候选（路线 1）和 0 个命中（路线 2）；下一步应把「完整拆解」作为约束加进搜索（目前是事后过滤）。
+- **8 杆路线（2×2×N 杆锁）上的 proper / level≥2 仍缺**：8 杆上 proper 只拿到 3 个第一滑合法、拆不完整的候选（路线 1）和 0 个命中（路线 2）；下一步应把「完整拆解」作为约束加进搜索（目前是事后过滤）。（2026-12-19：proper level 2 / level 3 与旋转锁已改走盒内切块路线 `gen --shape free` 生成，见 [README2.md](README2.md)；这里记的是 8 杆柱形杆路线的历史限制。）
 - 复现命令（在 `generator/` 下，结果写到 gitignored 的 `out/`）：
 
 ```
@@ -447,7 +447,7 @@ python -u scripts/export_best8.py free 21 1 examples/generated_burr8_route2_seed
 - **预算与可复现**：局部搜索每轮预算是纯步数（`steps=1500, restarts=1`），墙上时间只在候选/阶段之间生效；`solve_assemblies` 新增 `deadline=` 参数（到点抛 `EnumerationTimeout`，因为「没枚举完」判不了唯一），`_full_disassembly_plan` 每解一步查一次。于是 12 杆 `--time-limit 60` 实测 60.1 秒退出（重写前会拖到 148 秒以上），同一 seed 命中即逐字节可复现（仅 `provenance.generation.time_s` 会变）。
 - **装配器重写（本次的地基）**：`solve_assemblies` 改为位掩码增量 DFS——`by_cell[pi][b]` 记「件 pi 的摆法 li 盖住格 b」、`bad[pi]` 增量累计被已盖格挡掉的摆法，选未覆盖格退化成按位与 + `bit_count`；canonical 去重从「先穷举再过滤」改成搜索过程中直接判重，`limit` 才真能提前止损。8 个已入库示例的原始方案多重集与旧实现完全一致，速度 4–6 倍；burr11 例的唯一装配穷尽 3.1 秒（旧实现报 4.2–8.7 秒/候选、`search` 补全路径曾跑到 8 分钟未完成）。
 - **实测**：见 [DESIGN.md](DESIGN.md) 「三、通用 N 杆路线」的表。要点（都是当前默认：`route=auto`、唯一装配按杆数自动、`min_piece_cells=4`）：4 / 5 / 7 / 8 杆 seed 0–3 共 16 跑全部命中，0.2–6.3 秒，最小件 5–15 格，门槛一个候选都没刷掉；6 / 9 / 10 / 11 杆走分发（0.12–5.6 秒，逐字节等价）；12 杆默认（仍要求唯一装配）seed 0 / 1 在 120 秒内未命中（单候选复评 8–48 秒），`--no-unique` 后 seed 0–3 用 9.0–14.7 秒 4/4 命中（`5×5×5` / split `4+4+4` / 完整拆解 12–14 步 / 最大桥接 2.91 / 最小件 4–6 格），门槛把原来 seed 1 那件 1 格的刷成了 6 格的另一把；13 / 14 / 15 杆 seed 0–3 命中率 4/4、4/4、3/4（13 杆 16.9–41.3 秒、14 杆 7.4–29.5 秒、15 杆 27.5–92.1 秒，全部 6×6×6），拒收几乎全是 `not_disassemblable`（13 杆 seed 0 的 38 个候选拆解深度直方图 `{1: 26, 2: 10, 3: 1, 4: 1}`，那是门槛之前的扫描）；门槛加进来之后命中率一档没掉，只是个别 seed 多种几个骨架（13 杆 seed 0 32.3 → 41.3 秒、15 杆 seed 3 47.9 → 92.1 秒）；把 `--unique` 加回去时 13 杆 seed 0/1 用 115 / 140.9 秒命中且零件与 id 逐字段相同、14 杆 seed 1 73.2 秒命中而 seed 0 300 秒未命中（这一档是门槛之前的实测）——即唯一装配只影响耗时，不影响 13 杆能不能出锁。把门槛抬到 12 格时 8 杆 seed 0 在 25 秒内 189 个计划刷掉 46 个 `tiny_piece` 仍出不了锁，说明 4 这个默认值取得是温和的。十二杆 seed 0 与十三杆 seed 2 这两把已导出完整产物（`examples/generated_burr12_seed0/`、`examples/generated_burr13_seed2/`，见效果预览）。
-- **测试**：`tests/test_nrod.py`（29 个）覆盖分发等价、非法参数（含 `min_piece_cells` 负数 / 非整数 / 库内杆数）、structured/free 几何与子句数、生成结果的 `validate_puzzle` 与自由度 / 完整拆解门槛、同 seed 逐字节复现、`require_unique` 按杆数取默认与显式覆盖、`_strict_eval` 的 `tiny_piece` 拒收与 `min_piece_cells=0` 关闭、门槛值进 `strict_cfg` 与 provenance、CLI `--rods` 全链路与冲突开关退出码。全量 `python -m unittest discover -s tests` 当时 122 个（skipped=1），现 202 个。
+- **测试**：`tests/test_nrod.py`（29 个）覆盖分发等价、非法参数（含 `min_piece_cells` 负数 / 非整数 / 库内杆数）、structured/free 几何与子句数、生成结果的 `validate_puzzle` 与自由度 / 完整拆解门槛、同 seed 逐字节复现、`require_unique` 按杆数取默认与显式覆盖、`_strict_eval` 的 `tiny_piece` 拒收与 `min_piece_cells=0` 关闭、门槛值进 `strict_cfg` 与 provenance、CLI `--rods` 全链路与冲突开关退出码。全量 `python -m unittest discover -s tests` 当时 122 个（skipped=1），现 236 个（含 `tests/test_boxcut.py` 22 个）。
 
 ### 导出（`lubanlock/exporter.py` + `lubanlock/printability.py`）
 
@@ -491,4 +491,4 @@ python -u scripts/export_best8.py free 21 1 examples/generated_burr8_route2_seed
 - “鲁班锁”的目标族定义：截面 2×2 / 3×3？根数上限？是否递归 / 层叠？
 - 默认产物是 keyed 型（有 key）还是 proper 型（无 key）
 - 许可证：代码 MIT/Apache；数据 CC-BY/CC0；与 GPL BurrTools 隔离
-- 旋转：内核已支持（`Rules(rotate=True, turn_play=…)`，只有 PATH_PURE 一族），GIF 也能画转动步（M3），schema v0.2 的 `assembled[i].rotation` 已能记录朝向（M3.1）；剩下的是「进生成链的复评」这一件
+- 旋转：已进生成链——`gen --shape free --rotate`（rotor 采样器）可生成旋转锁（`designs/boxcut_rotate_3x3x5_k3`），内核支持（`Rules(rotate=True, turn_play=…)`，只有 PATH_PURE 一族），GIF 也能画转动步（M3），schema v0.2 的 `assembled[i].rotation` 已能记录朝向（M3.1）；`--moves` 仍只有 `strict|group`，rotor 只构造 1×1×L 杆绕格棱转
