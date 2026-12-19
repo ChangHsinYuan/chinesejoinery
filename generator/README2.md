@@ -103,18 +103,93 @@ M3.3 的三套设计是手摆几何；M3.4 把「盒里随机切 k 块 → 求�
 | `boxcut_proper_3x3x3_k3` | `--box 3x3x3 --pieces 3 --mode proper --level 2 --seed 0` | p93203a7a 9、pa27c73ef 7、pf879f468 8 | climb / 0..6 | 2 / 5 / 0（proper） | ok `2.1.0.0.0` | 0.15 mm | 1.94 cm² | 35 帧 / 291 KB |
 | `boxcut_rotate_3x3x5_k3` | `--box 3x3x5 --pieces 3 --rotate --seed 1` | p05d9fe6b 28、p2693fa10 3、p8b2b8306 7 | rotor / 0 | 1 / 1 / 0（需转动） | ok `1.2.0.0.0`（1 个转动步） | 0.5 mm（play 0.1） | 2.00 cm² | 31 帧 / 299 KB |
 
-逐套说明：
+### keyed 任意形状 3×3×3 三件（`designs/boxcut_keyed_3x3x3_k3/`）
 
-- **keyed 3×3×3 三件**（`boxcut_keyed_3x3x3_k3`）：实心 27 格切成 6 / 10 / 11 格三块任意形状。装配态只有 `p8a42785a` 可沿 +z 直接脱出（level 1、n_optimal 1、逃逸序列 12）。`solution.general` 2 步 `1.1.0.0.0`。生成统计：2417 次尝试 / 897 次评估，拒因 `tiny_piece` 1520、`multi_axis` 891、`not_keyed` 5，0.87 s 命中。
-- **proper level-2 两件**（`boxcut_proper_3x3x3_k2`）：装配态无人能直接脱出（proper，逃逸序列 0）：`pc5311c13` 可沿 -z 滑 1 格、`pcff6b233` 可沿 +z 滑 1 格；level 2、n_optimal 4，最短解 `pc5311c13 -z 1 格 → -x 脱出`；`solution.general` 2 步 `2.0.0`。生成统计：465 次尝试 / 302 次评估，拒因 `multi_axis` 265、`tiny_piece` 163、`not_proper` 34、`unsolvable` 2，0.19 s 命中。
-- **proper level-2 三件**（`boxcut_proper_3x3x3_k3`）：同上参数但 3 件（9 / 7 / 8 格），走 climb 采样器、9 次尝试就命中（0.07 s）：装配态 `p93203a7a` 可 +x 滑 1 格、`pa27c73ef` 可 -x 滑 1 格、`pf879f468` 卡死；level 2、n_optimal 5，最短解 `p93203a7a +x 1 格 → +y 脱出`；`solution.general` 3 步 `2.1.0.0.0`。
-- **旋转锁 3×3×5 三件**（`boxcut_rotate_3x3x5_k3`）：`--rotate` 自动走 rotor 采样器（48 805 次尝试 / 62 次采样 / 46 次评估，4.75 s 命中）。`p2693fa10` 3 格小杆、`p05d9fe6b` 28 格大件、`p8b2b8306` 7 格钥匙；装配态只有 `p8b2b8306` 可沿 -y 脱出（level 1 / n_optimal 1 / 纯逃逸序列 0，因为剩下的拆法必须转动），拆解 3 步：`p8b2b8306 -y 脱出` → `p05d9fe6b` 绕 x 轴转 90° → `+x 脱出`（`solution.general` `1.2.0.0.0`，含 1 个转动步，`Rules()` 纯平移拆不开由测试钉住）。`provenance.print.clearance_mm = 0.5`（`turn_play=0.1`、`turn_gap_mm=1.0`）；`export --all` 时 `report.json` 自动写 `assembly_turn_steps: 1` + `assembly_warning`（逐件指标不含「件能在笼内转起来」）。
+实心 27 格切成 6 / 10 / 11 格三块任意形状。装配态只有 `p8a42785a` 可沿 +z 直接脱出（level 1、n_optimal 1、逃逸序列 12）。`solution.general` 2 步 `1.1.0.0.0`。生成统计：2417 次尝试 / 897 次评估，拒因 `tiny_piece` 1520、`multi_axis` 891、`not_keyed` 5，0.87 s 命中。
 
-![旋转锁（生成）拼装步骤](designs/boxcut_rotate_3x3x5_k3/preview/04_assembly_steps.png)
+装配态（颜色 = 3 件：`p0da28966`、`p20f9341e`、`p8a42785a`）：
 
 ![keyed 生成示例装配态](designs/boxcut_keyed_3x3x3_k3/preview/01_assembled_colored.png)
 
-其余预览：`designs/boxcut_*/preview/01_assembled_colored.png`、`02_assembled_view2.png`、`03_parts_overview.png`、`04_assembly_steps.png`、`05_gif_frames.png` 以及 `assembly.gif`。
+零件一览（侵蚀 0.15 mm/面：`p0da28966` 6 格 29.7×19.7×19.7 mm 桥接 0；`p20f9341e` 10 格 29.7×29.7×29.7 mm 桥接 0.97 cm²；`p8a42785a` 11 格 29.7×29.7×19.7 mm 桥接 1.00 cm²）：
+
+![keyed 零件一览](designs/boxcut_keyed_3x3x3_k3/preview/03_parts_overview.png)
+
+拼装步骤（由逃逸拆解倒序：`p20f9341e` → `p0da28966` → `p8a42785a`）：
+
+![keyed 拼装步骤](designs/boxcut_keyed_3x3x3_k3/preview/04_assembly_steps.png)
+
+拼装动画（28 帧，`assembly.gif`）：
+
+![keyed 拼装动画](designs/boxcut_keyed_3x3x3_k3/assembly.gif)
+
+其余预览见 `designs/boxcut_keyed_3x3x3_k3/preview/`：`02_assembled_view2.png`、`05_gif_frames.png`。
+
+### proper level-2 两件（`designs/boxcut_proper_3x3x3_k2/`）
+
+装配态无人能直接脱出（proper，逃逸序列 0）：`pc5311c13` 可沿 -z 滑 1 格、`pcff6b233` 可沿 +z 滑 1 格；level 2、n_optimal 4，最短解 `pc5311c13 -z 1 格 → -x 脱出`；`solution.general` 2 步 `2.0.0`。生成统计：465 次尝试 / 302 次评估，拒因 `multi_axis` 265、`tiny_piece` 163、`not_proper` 34、`unsolvable` 2，0.19 s 命中。
+
+装配态（颜色 = 2 件：`pc5311c13`、`pcff6b233`）：
+
+![proper k2 装配态](designs/boxcut_proper_3x3x3_k2/preview/01_assembled_colored.png)
+
+零件一览（侵蚀 0.15 mm/面：`pc5311c13` 9 格 29.7×29.7×29.7 mm 桥接 0.97 cm²；`pcff6b233` 15 格 29.7×29.7×29.7 mm 桥接 1.94 cm²）：
+
+![proper k2 零件一览](designs/boxcut_proper_3x3x3_k2/preview/03_parts_overview.png)
+
+拼装步骤（由拆解计划倒序：放入 `pc5311c13` → 放入 `pcff6b233` → `pcff6b233` 滑回 1 格；页脚：装配态无直接脱出（proper），2 件可滑动；level = 2；通用拆解 2 步 `2.0.0`）：
+
+![proper k2 拼装步骤](designs/boxcut_proper_3x3x3_k2/preview/04_assembly_steps.png)
+
+拼装动画（31 帧，`assembly.gif`）：
+
+![proper k2 拼装动画](designs/boxcut_proper_3x3x3_k2/assembly.gif)
+
+其余预览见 `designs/boxcut_proper_3x3x3_k2/preview/`：`02_assembled_view2.png`、`05_gif_frames.png`。
+
+### proper level-2 三件（`designs/boxcut_proper_3x3x3_k3/`）
+
+同上参数但 3 件（9 / 7 / 8 格），走 climb 采样器、9 次尝试就命中（0.07 s）：装配态 `p93203a7a` 可 +x 滑 1 格、`pa27c73ef` 可 -x 滑 1 格、`pf879f468` 卡死；level 2、n_optimal 5，最短解 `p93203a7a +x 1 格 → +y 脱出`；`solution.general` 3 步 `2.1.0.0.0`。
+
+装配态（颜色 = 3 件：`p93203a7a`、`pa27c73ef`、`pf879f468`）：
+
+![proper k3 装配态](designs/boxcut_proper_3x3x3_k3/preview/01_assembled_colored.png)
+
+零件一览（侵蚀 0.15 mm/面：`p93203a7a` 9 格 29.7×29.7×29.7 mm 桥接 1.94 cm²；`pa27c73ef` 7 格 29.7×29.7×29.7 mm 桥接 1.94 cm²；`pf879f468` 8 格 29.7×29.7×19.7 mm 桥接 0）：
+
+![proper k3 零件一览](designs/boxcut_proper_3x3x3_k3/preview/03_parts_overview.png)
+
+拼装步骤（由拆解计划倒序：放入 `p93203a7a` → 放入 `pf879f468` → 放入 `pa27c73ef` → `pa27c73ef` 滑回 1 格；页脚：装配态无直接脱出（proper），2 件可滑动；level = 2；通用拆解 3 步 `2.1.0.0.0`）：
+
+![proper k3 拼装步骤](designs/boxcut_proper_3x3x3_k3/preview/04_assembly_steps.png)
+
+拼装动画（35 帧，`assembly.gif`）：
+
+![proper k3 拼装动画](designs/boxcut_proper_3x3x3_k3/assembly.gif)
+
+其余预览见 `designs/boxcut_proper_3x3x3_k3/preview/`：`02_assembled_view2.png`、`05_gif_frames.png`。
+
+### 旋转锁 3×3×5 三件（`designs/boxcut_rotate_3x3x5_k3/`）
+
+`--rotate` 自动走 rotor 采样器（48 805 次尝试 / 62 次采样 / 46 次评估，4.75 s 命中）。`p2693fa10` 3 格小杆、`p05d9fe6b` 28 格大件、`p8b2b8306` 7 格钥匙；装配态只有 `p8b2b8306` 可沿 -y 脱出（level 1 / n_optimal 1 / 纯逃逸序列 0，因为剩下的拆法必须转动），拆解 3 步：`p8b2b8306 -y 脱出` → `p05d9fe6b` 绕 x 轴转 90° → `+x 脱出`（`solution.general` `1.2.0.0.0`，含 1 个转动步，`Rules()` 纯平移拆不开由测试钉住）。`provenance.print.clearance_mm = 0.5`（`turn_play=0.1`、`turn_gap_mm=1.0`）；`export --all` 时 `report.json` 自动写 `assembly_turn_steps: 1` + `assembly_warning`（逐件指标不含「件能在笼内转起来」）。
+
+装配态（颜色 = 3 件：`p05d9fe6b`、`p2693fa10`、`p8b2b8306`）：
+
+![旋转锁（生成）装配态](designs/boxcut_rotate_3x3x5_k3/preview/01_assembled_colored.png)
+
+零件一览（侵蚀 0.5 mm/面：`p05d9fe6b` 28 格 49.0×29.0×29.0 mm 桥接 2.00 cm²；`p2693fa10` 3 格 29.0×9.0×9.0 mm 桥接 0；`p8b2b8306` 7 格 29.0×19.0×19.0 mm 桥接 0）：
+
+![旋转锁（生成）零件一览](designs/boxcut_rotate_3x3x5_k3/preview/03_parts_overview.png)
+
+拼装步骤（由通用拆解倒序（v2 内核，含转动步）：起始 `p2693fa10` 先就位 → 第1步 放入 `p05d9fe6b` → 第2步 `p05d9fe6b` 绕 x 轴逆时针转 90°（转轴过 y=1.5、z=2.5，图示为转完后的朝向）→ 第3步 放入 `p8b2b8306`；页脚：装配态直接脱出 `p8b2b8306` -y；level = 1；通用拆解 3 步（`1.2.0.0.0`），含 1 个转动步）：
+
+![旋转锁（生成）拼装步骤](designs/boxcut_rotate_3x3x5_k3/preview/04_assembly_steps.png)
+
+拼装动画（31 帧，`assembly.gif`）：
+
+![旋转锁（生成）拼装动画](designs/boxcut_rotate_3x3x5_k3/assembly.gif)
+
+其余预览见 `designs/boxcut_rotate_3x3x5_k3/preview/`：`02_assembled_view2.png`、`05_gif_frames.png`（第二行 4 帧是 `p05d9fe6b` 绕 x 轴旋转的中间帧）。
 
 四套示例的产物清单（每个 `designs/boxcut_*/`）：`puzzle.json`、`report.json`、整锁 `assembled.stl`（684 / 612 / 540 / 1068 三角）、每件 `stepN_<件>.stl`、`<id>.3mf`、`assembly.gif`、`preview/01..05_*.png`。
 
