@@ -1,8 +1,8 @@
-"""用盒内切块路线（gen --shape free）生成 4 个示例 puzzle.json 到 designs/boxcut_*/。
+"""用盒内切块路线（gen --shape free）生成 6 个示例 puzzle.json 到 designs/boxcut_*/。
 
 每个示例固定 seed + 参数，可复现（除 provenance.generation.time_s 的实测耗时）。
 自检：validate_puzzle 无错、唯一装配（生成时已要求）、solution.general 完整；
-proper 示例额外交代 level>=2 且无直接脱出，旋转示例额外要求至少 1 个转动步。
+proper 示例额外交代 level>=min_level 且无直接脱出，旋转示例额外要求至少 1 个转动步。
 
 用法（在 generator/ 下）：
     python scripts/build_boxcut_examples.py
@@ -12,7 +12,7 @@ proper 示例额外交代 level>=2 且无直接脱出，旋转示例额外要求
         --all --clearance 0.15 --unit 10
     PYTHONUTF8=1 D:/miniconda/envs/rc-py312/python.exe -X utf8 scripts/render_preview.py \
         designs/boxcut_keyed_3x3x3_k3
-（其余三个目录同理；boxcut_rotate_3x3x5_k3 的 clearance 是 0.5）
+（其余目录同理；boxcut_rotate_3x3x5_k3 的 clearance 是 0.5）
 """
 import os
 import sys
@@ -44,6 +44,18 @@ EXAMPLES = [
         'extra': {'mode': 'proper', 'min_level': 2},
     },
     {
+        'dir': 'boxcut_proper_l3_3x3x4_k2',
+        'box': '3x3x4', 'pieces': 2, 'seed': 0, 'time_limit': 60.0,
+        'name': 'free-form box 3x3x4 proper level-3 lock, 2 pieces (seed 0)',
+        'extra': {'mode': 'proper', 'min_level': 3},
+    },
+    {
+        'dir': 'boxcut_proper_l3_3x3x3_k3',
+        'box': '3x3x3', 'pieces': 3, 'seed': 1, 'time_limit': 120.0,
+        'name': 'free-form box 3x3x3 proper level-3 lock, 3 pieces (seed 1)',
+        'extra': {'mode': 'proper', 'min_level': 3},
+    },
+    {
         'dir': 'boxcut_rotate_3x3x5_k3',
         'box': '3x3x5', 'pieces': 3, 'seed': 1, 'time_limit': 30.0,
         'name': 'free-form box 3x3x5 rotation lock (seed 1)',
@@ -67,7 +79,8 @@ def build_one(spec):
     if puzzle['provenance']['mode'] == 'proper':
         if sol['escape_orders']['count'] != 0:
             raise RuntimeError(f'{spec["dir"]}: proper lock has direct escapes')
-        if sol['level'] < 2:
+        need_level = spec['extra'].get('min_level', 2)
+        if sol['level'] < need_level:
             raise RuntimeError(f'{spec["dir"]}: proper lock level={sol["level"]}')
     if spec['extra'].get('rotate') and count_turn_steps(puzzle) < 1:
         raise RuntimeError(f'{spec["dir"]}: rotate lock has no turn step')

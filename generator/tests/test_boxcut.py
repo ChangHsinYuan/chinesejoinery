@@ -132,6 +132,47 @@ class TestGenerateBoxcut(unittest.TestCase):
         self.assertTrue(sol['general']['complete'])
         self.assertEqual(prov['holes'], [0, 6])
 
+    def test_proper_l3_k2_cut_3x3x4(self):
+        pz, info = generate_boxcut('3x3x4', 2, seed=0, time_limit=60,
+                                   mode='proper', min_level=3)
+        prov = pz['provenance']
+        sol = pz['solution']
+        self.assertEqual(validate_puzzle(pz), [])
+        self.assertEqual(prov['sampler'], 'cut')
+        self.assertEqual(prov['mode'], 'proper')
+        self.assertGreaterEqual(sol['level'], 3)
+        self.assertEqual(sol['escape_orders']['count'], 0)
+        for moves in pz['labels']['dof_assembled'].values():
+            for lim in moves.values():
+                self.assertIsNotNone(lim)
+        opt = sol['optimal_moves']
+        self.assertEqual(len(opt), 3)
+        self.assertEqual(len({m['piece'] for m in opt}), 1)  # 同件两步铺垫再脱出
+        self.assertEqual([m['steps'] for m in opt], [1, 1, None])
+        self.assertTrue(sol['general']['complete'])
+        self.assertEqual(count_turn_steps(pz), 0)
+
+    def test_proper_l3_k3_climb_3x3x4(self):
+        pz, info = generate_boxcut('3x3x4', 3, seed=0, time_limit=60,
+                                   mode='proper', min_level=3)
+        prov = pz['provenance']
+        sol = pz['solution']
+        self.assertEqual(validate_puzzle(pz), [])
+        self.assertEqual(len(pz['pieces']), 3)
+        self.assertEqual(prov['sampler'], 'climb')
+        self.assertEqual(prov['mode'], 'proper')
+        self.assertGreaterEqual(sol['level'], 3)
+        self.assertEqual(sol['escape_orders']['count'], 0)
+        for moves in pz['labels']['dof_assembled'].values():
+            for lim in moves.values():
+                self.assertIsNotNone(lim)
+        opt = sol['optimal_moves']
+        self.assertEqual(len(opt), 3)
+        self.assertEqual(len({m['piece'] for m in opt}), 2)  # 两件接力铺垫
+        self.assertEqual([m['steps'] for m in opt], [1, 1, None])
+        self.assertTrue(sol['general']['complete'])
+        self.assertEqual(count_turn_steps(pz), 0)
+
     def test_mode_defaults_to_proper_when_level_2(self):
         pz, _ = generate_boxcut('3x3x3', 3, seed=0, time_limit=60, min_level=2)
         self.assertEqual(pz['provenance']['mode'], 'proper')
