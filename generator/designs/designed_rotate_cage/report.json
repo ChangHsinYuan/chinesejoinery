@@ -1,0 +1,67 @@
+{
+  "id": "design-rotate-cage",
+  "name": "rotation cage lock (3 pieces)",
+  "unit_mm": 10.0,
+  "clearance_mm": 0.5,
+  "pieces": [
+    {
+      "step": "step1",
+      "piece": "rod",
+      "file": "step1_rod.stl",
+      "voxels": 3,
+      "size_mm": [
+        29.0,
+        9.0,
+        9.0
+      ],
+      "tris": 60,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 2.35,
+      "bed_contact_cm2": 2.61,
+      "bridge_cm2": 0.0,
+      "long_axis": "z",
+      "roll_deg": 0
+    },
+    {
+      "step": "step2",
+      "piece": "cage",
+      "file": "step2_cage.stl",
+      "voxels": 17,
+      "size_mm": [
+        49.0,
+        29.0,
+        29.0
+      ],
+      "tris": 396,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 13.69,
+      "bed_contact_cm2": 5.31,
+      "bridge_cm2": 7.2,
+      "long_axis": "z",
+      "roll_deg": 0
+    },
+    {
+      "step": "step3",
+      "piece": "pin",
+      "file": "step3_pin.stl",
+      "voxels": 2,
+      "size_mm": [
+        19.0,
+        9.0,
+        9.0
+      ],
+      "tris": 36,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 1.54,
+      "bed_contact_cm2": 1.71,
+      "bridge_cm2": 0.0,
+      "long_axis": "z",
+      "roll_deg": 0
+    }
+  ],
+  "assembly_turn_steps": 1,
+  "assembly_warning": "拆解序列含 1 个 90° 转动步：逐件的尺寸/桥接/床面指标只看件自身几何，不含「件能在笼内转起来」这一项，打印前请确认装配间隙撑得住转动扫掠"
+}

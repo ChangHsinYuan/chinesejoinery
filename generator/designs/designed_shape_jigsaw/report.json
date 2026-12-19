@@ -1,0 +1,65 @@
+{
+  "id": "design-shape-jigsaw",
+  "name": "arbitrary-shape jigsaw cube (3 pieces)",
+  "unit_mm": 10.0,
+  "clearance_mm": 0.15,
+  "pieces": [
+    {
+      "step": "step1",
+      "piece": "key",
+      "file": "step1_key.stl",
+      "voxels": 11,
+      "size_mm": [
+        29.7,
+        29.7,
+        19.7
+      ],
+      "tris": 288,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 10.41,
+      "bed_contact_cm2": 7.791,
+      "bridge_cm2": 0.0,
+      "long_axis": "x",
+      "roll_deg": 90
+    },
+    {
+      "step": "step2",
+      "piece": "hook",
+      "file": "step2_hook.stl",
+      "voxels": 10,
+      "size_mm": [
+        29.7,
+        29.7,
+        19.7
+      ],
+      "tris": 252,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 9.44,
+      "bed_contact_cm2": 6.821,
+      "bridge_cm2": 0.97,
+      "long_axis": "x",
+      "roll_deg": 270
+    },
+    {
+      "step": "step3",
+      "piece": "core",
+      "file": "step3_core.stl",
+      "voxels": 6,
+      "size_mm": [
+        29.7,
+        29.7,
+        19.7
+      ],
+      "tris": 132,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 5.62,
+      "bed_contact_cm2": 4.821,
+      "bridge_cm2": 0.0,
+      "long_axis": "y",
+      "roll_deg": 90
+    }
+  ]
+}

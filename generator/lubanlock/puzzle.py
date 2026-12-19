@@ -85,11 +85,13 @@ def _tree_dict(node, ids):
     }
 
 
-def _general_summary(solver_pieces, ids):
+def _general_summary(solver_pieces, ids, rules=None):
     """BurrTools 口径（一步带多件 + 分裂递归）的拆解结论，与单件口径并存记录。"""
-    rules = Rules()
+    rules = Rules() if rules is None else rules
     meta = {'groups': rules.groups, 'merge': rules.merge, 'rotate': rules.rotate,
             'goal': rules.goal, 'group_fraction': rules.group_fraction}
+    if rules.rotate:
+        meta['turn_play'] = rules.turn_play
     try:
         sep = disassemble_pieces(solver_pieces, rules, max_depth=_GENERAL_MAX_DEPTH,
                                  max_states=_GENERAL_MAX_STATES)
@@ -135,12 +137,15 @@ def _body_rotation_specs(body_rotations, piece_ids):
     return [rotation_matrix(s) for s in specs]
 
 
-def build_puzzle(pieces, *, id, name, provenance=None, body_rotations=None):
+def build_puzzle(pieces, *, id, name, provenance=None, body_rotations=None,
+                 general_rules=None):
     """pieces: [(piece_id, assembled_cells), ...] 按希望保留的顺序传入；返回 puzzle dict。
 
     body_rotations（可选）：每件本体存成哪个朝向（缺省恒等 = 本体就在装配朝向上）。
     给了非恒等的 C，就把 `pieces[i].cells` 存成 C·body（再归一化），`assembled[i].rotation`
     写 C 的逆矩阵——全局格与求解结果逐字段不变，只是换了存法（v0.2）。
+    general_rules（可选）：`solution.general` 用的 `disasm.Rules`，缺省 `Rules()`
+    （rotate 关）。要记录带 90° 转动步的拆解序列时传 `Rules(rotate=True, turn_play=...)`。
     """
     all_cells = [tuple(int(v) for v in c) for _, cells in pieces for c in cells]
     gmin = tuple(min(c[a] for c in all_cells) for a in range(3))
@@ -212,7 +217,8 @@ def build_puzzle(pieces, *, id, name, provenance=None, body_rotations=None):
                 'piece_order_count': orders.piece_order_count,
                 'example': example,
             },
-            'general': _general_summary(solver_pieces, [pid for pid, _ in pieces]),
+            'general': _general_summary(solver_pieces, [pid for pid, _ in pieces],
+                                        general_rules),
         },
         'labels': {
             'n_cells': n_cells,

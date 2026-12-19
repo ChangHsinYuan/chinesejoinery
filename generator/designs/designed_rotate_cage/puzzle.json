@@ -1,0 +1,415 @@
+{
+  "schema_version": "0.2",
+  "id": "design-rotate-cage",
+  "name": "rotation cage lock (3 pieces)",
+  "provenance": {
+    "kind": "designed",
+    "generator": "lubanlock",
+    "generator_version": "0.6",
+    "mode": "rotate",
+    "min_level": 1,
+    "design_note": "杆被 2 格插销 pin 钉在笼里：先沿 +y 抽出 pin，rod 再在笼内绕 x 轴（轴过 y=0.5、z=1.5，即格棱）逆时针转 90°，让出 +y 通道后抽出。纯平移（strict / group）都拆不开。转动判据用 play=0.1（10 mm 格 ⇒ 相邻格间隙 1 mm，对应每面侵蚀 0.5 mm）；play≤0.07 时杆端在转动中会蹭到笼格 (0,0,-1)/(0,0,3)，引擎判不过。",
+    "printability": {
+      "rod": {
+        "voxels": 3,
+        "size_mm": [
+          29.0,
+          9.0,
+          9.0
+        ],
+        "tris": 60,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 2.35,
+        "bed_contact_cm2": 2.61,
+        "bridge_cm2": 0.0,
+        "long_axis": "z",
+        "roll_deg": 0
+      },
+      "cage": {
+        "voxels": 17,
+        "size_mm": [
+          49.0,
+          29.0,
+          29.0
+        ],
+        "tris": 396,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 13.69,
+        "bed_contact_cm2": 5.31,
+        "bridge_cm2": 7.2,
+        "long_axis": "z",
+        "roll_deg": 0
+      },
+      "pin": {
+        "voxels": 2,
+        "size_mm": [
+          19.0,
+          9.0,
+          9.0
+        ],
+        "tris": 36,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 1.54,
+        "bed_contact_cm2": 1.71,
+        "bridge_cm2": 0.0,
+        "long_axis": "z",
+        "roll_deg": 0
+      }
+    },
+    "print": {
+      "unit_mm": 10.0,
+      "clearance_mm": 0.5,
+      "max_bridge_cm2": 7.2
+    },
+    "design_rules": {
+      "rotate": true,
+      "turn_play": 0.1,
+      "goal": "separate",
+      "gap_mm": 1.0,
+      "note": "print.clearance_mm = turn_play * unit / 2（每面向内侵蚀）"
+    }
+  },
+  "box": {
+    "dims": [
+      3,
+      3,
+      5
+    ]
+  },
+  "pieces": [
+    {
+      "id": "rod",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "cage",
+      "cells": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          2,
+          1
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          4
+        ],
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          1,
+          2,
+          4
+        ],
+        [
+          2,
+          1,
+          0
+        ],
+        [
+          2,
+          1,
+          1
+        ],
+        [
+          2,
+          1,
+          2
+        ],
+        [
+          2,
+          1,
+          3
+        ],
+        [
+          2,
+          1,
+          4
+        ],
+        [
+          2,
+          2,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "pin",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    }
+  ],
+  "assembled": [
+    {
+      "piece": "rod",
+      "rotation": "identity",
+      "translation": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "piece": "cage",
+      "rotation": "identity",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "piece": "pin",
+      "rotation": "identity",
+      "translation": [
+        1,
+        2,
+        1
+      ]
+    }
+  ],
+  "solution": {
+    "level": 1,
+    "n_optimal": 1,
+    "optimal_moves": [
+      {
+        "piece": "pin",
+        "direction": "+y",
+        "steps": null
+      }
+    ],
+    "escape_orders": {
+      "count": 0,
+      "piece_order_count": 0,
+      "example": null
+    },
+    "general": {
+      "rules": {
+        "groups": true,
+        "merge": true,
+        "rotate": true,
+        "goal": "separate",
+        "group_fraction": 0.5,
+        "turn_play": 0.1
+      },
+      "complete": true,
+      "status": "ok",
+      "moves": 3,
+      "total_moves": 3,
+      "moves_text": "1.2.0.0.0",
+      "max_group": 1,
+      "steps": [
+        {
+          "pieces": [
+            "pin"
+          ],
+          "direction": "+y",
+          "steps": "escape"
+        },
+        {
+          "pieces": [
+            "rod"
+          ],
+          "direction": "turn",
+          "steps": 0,
+          "turn": [
+            {
+              "piece": "rod",
+              "r_from": 0,
+              "r_to": 1,
+              "axis": "x",
+              "axis_index": 0,
+              "sense": 1,
+              "pivot2": [
+                0,
+                3,
+                5
+              ],
+              "drel": [
+                0,
+                -1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "pieces": [
+            "rod"
+          ],
+          "direction": "+y",
+          "steps": "escape"
+        }
+      ],
+      "tree": {
+        "pieces": [
+          "rod",
+          "cage",
+          "pin"
+        ],
+        "moves": [
+          {
+            "pieces": [
+              "pin"
+            ],
+            "direction": "+y",
+            "steps": "escape"
+          }
+        ],
+        "separated": [
+          "pin"
+        ],
+        "left": {
+          "pieces": [
+            "rod",
+            "cage"
+          ],
+          "moves": [
+            {
+              "pieces": [
+                "rod"
+              ],
+              "direction": "turn",
+              "steps": 0,
+              "turn": [
+                {
+                  "piece": "rod",
+                  "r_from": 0,
+                  "r_to": 1,
+                  "axis": "x",
+                  "axis_index": 0,
+                  "sense": 1,
+                  "pivot2": [
+                    0,
+                    3,
+                    5
+                  ],
+                  "drel": [
+                    0,
+                    -1,
+                    1
+                  ]
+                }
+              ]
+            },
+            {
+              "pieces": [
+                "rod"
+              ],
+              "direction": "+y",
+              "steps": "escape"
+            }
+          ],
+          "separated": [
+            "rod"
+          ],
+          "left": {
+            "pieces": [
+              "cage"
+            ],
+            "moves": [],
+            "separated": [],
+            "left": null,
+            "right": null
+          },
+          "right": {
+            "pieces": [
+              "rod"
+            ],
+            "moves": [],
+            "separated": [],
+            "left": null,
+            "right": null
+          }
+        },
+        "right": {
+          "pieces": [
+            "pin"
+          ],
+          "moves": [],
+          "separated": [],
+          "left": null,
+          "right": null
+        }
+      }
+    }
+  },
+  "labels": {
+    "n_cells": 22,
+    "density": 0.488889,
+    "dof_assembled": {
+      "rod": {},
+      "cage": {},
+      "pin": {
+        "+y": null
+      }
+    }
+  }
+}

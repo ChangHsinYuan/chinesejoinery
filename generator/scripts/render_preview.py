@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from lubanlock import assembled_cells, eroded_grid, grid_to_tris, load_puzzle
-from lubanlock.disasm import XYZ
+from lubanlock.disasm import XYZ, _orientations
 from lubanlock.exporter import PIECE_PALETTE, _assembly_steps
 from lubanlock.pieces import bbox_span
 from lubanlock.printability import piece_report
@@ -105,6 +105,9 @@ def paste_center(canvas, img, box):
 
 
 puzzle = load_puzzle(os.path.join(EX, 'puzzle.json'))
+print_cfg = (puzzle.get('provenance') or {}).get('print') or {}
+UNIT = float(print_cfg.get('unit_mm', UNIT))
+CLEARANCE = float(print_cfg.get('clearance_mm', CLEARANCE))
 pid_title = puzzle['id']
 ids = [p['id'] for p in puzzle['pieces']]
 n = len(ids)
@@ -164,9 +167,12 @@ head, foot = 92, 50
 canvas = Image.new('RGB', (cw * cols, ch * rows + head + foot), BG)
 d = ImageDraw.Draw(canvas)
 raw_long = max(max(bbox_span(cells)) for cells in pieces) * UNIT
+span_sorted = [sorted(bbox_span(cells), reverse=True) for cells in pieces]
+raw_sz = [max(s[i] for s in span_sorted) * UNIT for i in range(3)]
 d.text((36, 18), f'{pid_title} · 零件一览（打印姿态，按生成顺序）', font=font(30, True), fill=INK)
 d.text((36, 60),
-       f'侵蚀 {CLEARANCE} mm / 面 · 原始毛料 20 × 20 × {raw_long:.0f} mm · 长轴沿 X 平放',
+       f'侵蚀 {CLEARANCE:g} mm / 面 · 毛料 ≤ {raw_sz[2]:.0f} × {raw_sz[1]:.0f} × {raw_sz[0]:.0f} mm'
+       f' · 长轴沿 X 平放',
        font=font(18), fill=SUB)
 pview = (0.45, -1.0, 0.70)
 for i, pid in enumerate(ids):
@@ -195,14 +201,47 @@ anim = _assembly_steps(puzzle, unit=UNIT)
 steps = anim['steps']
 tiles = []
 placed = []
+state = {}
+for pos, (idx, off) in enumerate(anim['initial']):
+    state[idx] = (tuple(off), anim['initial_r'][pos])
 if anim['initial']:
     placed = [idx for idx, _ in anim['initial']]
-    tiles.append({'kind': 'initial', 'group': list(placed), 'placed': list(placed)})
+    tiles.append({'kind': 'initial', 'group': list(placed), 'placed': list(placed),
+                  'state': dict(state)})
 for step in steps:
     if step['kind'] == 'place':
         placed = placed + list(step['group'])
+    for pos, idx in enumerate(step['group']):
+        state[idx] = (tuple(step['to'][pos]), step['r_to'][pos])
     tiles.append({'kind': step['kind'], 'group': step['group'],
-                  'placed': list(placed), 'step': step})
+                  'placed': list(placed), 'step': step, 'state': dict(state)})
+
+orient_cache = {}
+
+
+def orientation_piece(idx, r):
+    """第 idx 件在朝向 r 的三角；r=0 直接复用装配态网格。"""
+    if r == 0:
+        return assembled[ids[idx]]
+    key = (idx, r)
+    if key not in orient_cache:
+        table = _orientations(pieces[idx], True)
+        cuts, filled = eroded_grid(table[r], UNIT, CLEARANCE)
+        orient_cache[key] = grid_to_tris(cuts, filled)
+    return orient_cache[key]
+
+
+def state_tris(st):
+    out = []
+    for j in sorted(st):
+        off, r = st[j]
+        tris = orientation_piece(j, r)
+        if any(off):
+            tris = [[(p[0] + off[0], p[1] + off[1], p[2] + off[2]) for p in t]
+                    for t in tris]
+        out.append((tris, colors[j]))
+    return out
+
 
 cw, ch = 480, 520
 rows4 = max(1, math.ceil(len(tiles) / cols))
@@ -224,7 +263,13 @@ for tok in seq_parts[1:]:
 head4 = head + 26 * (len(seq_lines) - 1)
 canvas = Image.new('RGB', (cw * cols, ch * rows4 + head4 + foot), BG)
 d = ImageDraw.Draw(canvas)
-src_label = '由逃逸拆解倒序' if anim['source'] == 'solver' else '由拆解计划倒序'
+if anim['source'] == 'solver':
+    src_label = '由逃逸拆解倒序'
+elif anim['source'] == 'plan':
+    src_label = '由拆解计划倒序'
+else:
+    has_turn = any(st['kind'] == 'turn' for st in steps)
+    src_label = '由通用拆解倒序（v2 内核' + ('，含转动步' if has_turn else '') + '）'
 d.text((36, 18), f'{pid_title} · 拼装步骤（{src_label}）', font=font(30, True), fill=INK)
 for li, line in enumerate(seq_lines):
     d.text((36, 60 + li * 26), line, font=f_seq, fill=SUB)
@@ -232,8 +277,7 @@ step_no = 0
 for ti, tile in enumerate(tiles):
     r, c = divmod(ti, cols)
     x0, y0 = c * cw, head4 + r * ch
-    step_tl = [(assembled[ids[j]], colors[j]) for j in tile['placed']]
-    img = render(step_tl, (cw - 40, 360), view, bounds=bounds)
+    img = render(state_tris(tile['state']), (cw - 40, 360), view, bounds=bounds)
     paste_center(canvas, img, (x0 + 20, y0 + 4, x0 + cw - 20, y0 + 364))
     if tile['kind'] == 'initial':
         names = '、'.join(ids[j] for j in tile['group'])
@@ -251,7 +295,7 @@ for ti, tile in enumerate(tiles):
             title_txt = f'第{step_no}步 · {names} 绕 {XYZ[tn["axis"]]} 轴{ang}转 90°'
             sub_txt = (f'转轴过 {XYZ[(tn["axis"] + 1) % 3]}={tn["pivot2"][(tn["axis"] + 1) % 3] / 2:g} '
                        f'{XYZ[(tn["axis"] + 2) % 3]}={tn["pivot2"][(tn["axis"] + 2) % 3] / 2:g}'
-                       f'（缩略图按装配朝向画，不转）'
+                       f'（图示为转完后的朝向）'
                        f'· 已就位 {len(tile["placed"])}/{n}')
         elif step['kind'] == 'slide':
             title_txt = f'第{step_no}步 · {names} 一起滑回 {step["cells"]} 格'
@@ -280,14 +324,29 @@ for ti, tile in enumerate(tiles):
         d.rectangle([bx, y0 + 438, bx + 28, y0 + 466], fill=colors[j], outline=INK)
 dof = puzzle['labels']['dof_assembled']
 movers = [(pid, m) for pid, m in dof.items() if m]
-if len(movers) == 1:
-    mpid, mm = movers[0]
-    axes = '/'.join(sorted({dname[1] for dname in mm}))
-    footer = (f'装配态仅 {mpid} 号可沿 ±{axes} 脱出，其余 {n - 1} 件卡死；'
-              f'level = {puzzle["solution"]["level"]}')
+esc = [(pid, dname) for pid, m in dof.items() for dname, lim in m.items()
+       if lim is None]
+parts = []
+if esc:
+    parts.append('装配态直接脱出：' + '、'.join(f'{pid} {d}' for pid, d in esc))
+elif movers:
+    parts.append(f'装配态无直接脱出（proper），{len(movers)} 件可滑动')
 else:
-    footer = f'装配态可动 {len(movers)} 件；level = {puzzle["solution"]["level"]}'
-d.text((36, head4 + ch * rows4 + 12), footer, font=font(17), fill=SUB)
+    parts.append('装配态卡死')
+lvl = puzzle['solution'].get('level')
+if lvl is not None:
+    parts.append(f'level = {lvl}')
+gen = puzzle['solution'].get('general') or {}
+if gen.get('status') == 'ok':
+    turns = sum(1 for st in (gen.get('steps') or []) if st.get('direction') == 'turn')
+    note = f'通用拆解 {gen.get("total_moves", gen.get("moves"))} 步（{gen.get("moves_text")}）'
+    if turns:
+        note += f'，含 {turns} 个转动步'
+    parts.append(note)
+elif gen.get('status') == 'stuck':
+    parts.append('通用拆解卡死')
+footer = '；'.join(parts)
+d.text((36, head4 + ch * rows4 + 12), footer, font=font(16), fill=SUB)
 canvas.save(os.path.join(OUT, '04_assembly_steps.png'))
 
 # ---------- 5. GIF contact sheet ----------

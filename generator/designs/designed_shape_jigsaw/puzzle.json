@@ -1,0 +1,391 @@
+{
+  "schema_version": "0.2",
+  "id": "design-shape-jigsaw",
+  "name": "arbitrary-shape jigsaw cube (3 pieces)",
+  "provenance": {
+    "kind": "designed",
+    "generator": "lubanlock",
+    "generator_version": "0.6",
+    "mode": "keyed",
+    "min_level": 1,
+    "design_note": "3×3×3 实心盒 27 格被切成 3 块任意形状（11 / 10 / 6 格，非 2×2 杆）：只有 key 能沿 -y 直接抽出，随后 hook 沿 -z 抽出，core 留在盒里。",
+    "printability": {
+      "key": {
+        "voxels": 11,
+        "size_mm": [
+          29.7,
+          29.7,
+          19.7
+        ],
+        "tris": 288,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 10.41,
+        "bed_contact_cm2": 7.791,
+        "bridge_cm2": 0.0,
+        "long_axis": "x",
+        "roll_deg": 90
+      },
+      "hook": {
+        "voxels": 10,
+        "size_mm": [
+          29.7,
+          29.7,
+          19.7
+        ],
+        "tris": 252,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 9.44,
+        "bed_contact_cm2": 6.821,
+        "bridge_cm2": 0.97,
+        "long_axis": "x",
+        "roll_deg": 270
+      },
+      "core": {
+        "voxels": 6,
+        "size_mm": [
+          29.7,
+          29.7,
+          19.7
+        ],
+        "tris": 132,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 5.62,
+        "bed_contact_cm2": 4.821,
+        "bridge_cm2": 0.0,
+        "long_axis": "y",
+        "roll_deg": 90
+      }
+    },
+    "print": {
+      "unit_mm": 10.0,
+      "clearance_mm": 0.15,
+      "max_bridge_cm2": 0.97
+    }
+  },
+  "box": {
+    "dims": [
+      3,
+      3,
+      3
+    ]
+  },
+  "pieces": [
+    {
+      "id": "key",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          2
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          2,
+          0,
+          2
+        ],
+        [
+          2,
+          1,
+          0
+        ],
+        [
+          2,
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "hook",
+      "cells": [
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          2,
+          0,
+          2
+        ],
+        [
+          2,
+          1,
+          0
+        ],
+        [
+          2,
+          1,
+          1
+        ],
+        [
+          2,
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "core",
+      "cells": [
+        [
+          0,
+          2,
+          2
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          2
+        ],
+        [
+          1,
+          2,
+          2
+        ]
+      ]
+    }
+  ],
+  "assembled": [
+    {
+      "piece": "key",
+      "rotation": "identity",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "piece": "hook",
+      "rotation": "identity",
+      "translation": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "piece": "core",
+      "rotation": "identity",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "solution": {
+    "level": 1,
+    "n_optimal": 1,
+    "optimal_moves": [
+      {
+        "piece": "key",
+        "direction": "-y",
+        "steps": null
+      }
+    ],
+    "escape_orders": {
+      "count": 12,
+      "piece_order_count": 2,
+      "example": [
+        {
+          "piece": "key",
+          "direction": "-y"
+        },
+        {
+          "piece": "hook",
+          "direction": "-z"
+        },
+        {
+          "piece": "core",
+          "direction": "+x"
+        }
+      ]
+    },
+    "general": {
+      "rules": {
+        "groups": true,
+        "merge": true,
+        "rotate": false,
+        "goal": "separate",
+        "group_fraction": 0.5
+      },
+      "complete": true,
+      "status": "ok",
+      "moves": 2,
+      "total_moves": 2,
+      "moves_text": "1.1.0.0.0",
+      "max_group": 1,
+      "steps": [
+        {
+          "pieces": [
+            "key"
+          ],
+          "direction": "-y",
+          "steps": "escape"
+        },
+        {
+          "pieces": [
+            "hook"
+          ],
+          "direction": "-z",
+          "steps": "escape"
+        }
+      ],
+      "tree": {
+        "pieces": [
+          "key",
+          "hook",
+          "core"
+        ],
+        "moves": [
+          {
+            "pieces": [
+              "key"
+            ],
+            "direction": "-y",
+            "steps": "escape"
+          }
+        ],
+        "separated": [
+          "key"
+        ],
+        "left": {
+          "pieces": [
+            "hook",
+            "core"
+          ],
+          "moves": [
+            {
+              "pieces": [
+                "hook"
+              ],
+              "direction": "-z",
+              "steps": "escape"
+            }
+          ],
+          "separated": [
+            "hook"
+          ],
+          "left": {
+            "pieces": [
+              "core"
+            ],
+            "moves": [],
+            "separated": [],
+            "left": null,
+            "right": null
+          },
+          "right": {
+            "pieces": [
+              "hook"
+            ],
+            "moves": [],
+            "separated": [],
+            "left": null,
+            "right": null
+          }
+        },
+        "right": {
+          "pieces": [
+            "key"
+          ],
+          "moves": [],
+          "separated": [],
+          "left": null,
+          "right": null
+        }
+      }
+    }
+  },
+  "labels": {
+    "n_cells": 27,
+    "density": 1.0,
+    "dof_assembled": {
+      "key": {
+        "-y": null
+      },
+      "hook": {},
+      "core": {}
+    }
+  }
+}

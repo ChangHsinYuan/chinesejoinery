@@ -1,0 +1,379 @@
+{
+  "schema_version": "0.2",
+  "id": "design-proper-level2",
+  "name": "proper level-2 lock (3 pieces)",
+  "provenance": {
+    "kind": "designed",
+    "generator": "lubanlock",
+    "generator_version": "0.6",
+    "mode": "proper",
+    "min_level": 2,
+    "design_note": "3×3×3 盒内 23 格分属 3 块（9 / 3 / 11 格，4 格空位）：装配态没有任何一块能直接抽出（proper），bolt 可沿 +z 滑 1 格、base 可沿 -z 滑 1 格；最短要滑 1 格后 bolt 才能沿 -x 抽出（level=2），随后 3 格 L 形 latch 沿 +y 脱出。3 格小件低于生成器的 min_piece_cells=4 门槛，是设计示例不是生成产物。",
+    "printability": {
+      "bolt": {
+        "voxels": 9,
+        "size_mm": [
+          29.7,
+          29.7,
+          29.7
+        ],
+        "tris": 204,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 8.44,
+        "bed_contact_cm2": 4.821,
+        "bridge_cm2": 1.94,
+        "long_axis": "x",
+        "roll_deg": 180
+      },
+      "latch": {
+        "voxels": 3,
+        "size_mm": [
+          19.7,
+          19.7,
+          9.7
+        ],
+        "tris": 60,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 2.79,
+        "bed_contact_cm2": 2.881,
+        "bridge_cm2": 0.0,
+        "long_axis": "y",
+        "roll_deg": 90
+      },
+      "base": {
+        "voxels": 11,
+        "size_mm": [
+          29.7,
+          29.7,
+          29.7
+        ],
+        "tris": 264,
+        "closed": true,
+        "oriented": true,
+        "volume_cm3": 10.35,
+        "bed_contact_cm2": 5.821,
+        "bridge_cm2": 1.94,
+        "long_axis": "x",
+        "roll_deg": 0
+      }
+    },
+    "print": {
+      "unit_mm": 10.0,
+      "clearance_mm": 0.15,
+      "max_bridge_cm2": 1.94
+    }
+  },
+  "box": {
+    "dims": [
+      3,
+      3,
+      3
+    ]
+  },
+  "pieces": [
+    {
+      "id": "bolt",
+      "cells": [
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          2,
+          1
+        ],
+        [
+          0,
+          2,
+          2
+        ],
+        [
+          1,
+          0,
+          2
+        ],
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          2,
+          1
+        ],
+        [
+          2,
+          0,
+          2
+        ],
+        [
+          2,
+          2,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "latch",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "base",
+      "cells": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          2,
+          1,
+          0
+        ],
+        [
+          2,
+          1,
+          1
+        ],
+        [
+          2,
+          1,
+          2
+        ],
+        [
+          2,
+          2,
+          2
+        ]
+      ]
+    }
+  ],
+  "assembled": [
+    {
+      "piece": "bolt",
+      "rotation": "identity",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "piece": "latch",
+      "rotation": "identity",
+      "translation": [
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "piece": "base",
+      "rotation": "identity",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "solution": {
+    "level": 2,
+    "n_optimal": 7,
+    "optimal_moves": [
+      {
+        "piece": "bolt",
+        "direction": "+z",
+        "steps": 1
+      },
+      {
+        "piece": "bolt",
+        "direction": "-x",
+        "steps": null
+      }
+    ],
+    "escape_orders": {
+      "count": 0,
+      "piece_order_count": 0,
+      "example": null
+    },
+    "general": {
+      "rules": {
+        "groups": true,
+        "merge": true,
+        "rotate": false,
+        "goal": "separate",
+        "group_fraction": 0.5
+      },
+      "complete": true,
+      "status": "ok",
+      "moves": 3,
+      "total_moves": 3,
+      "moves_text": "2.1.0.0.0",
+      "max_group": 1,
+      "steps": [
+        {
+          "pieces": [
+            "bolt"
+          ],
+          "direction": "+z",
+          "steps": 1
+        },
+        {
+          "pieces": [
+            "bolt"
+          ],
+          "direction": "-x",
+          "steps": "escape"
+        },
+        {
+          "pieces": [
+            "latch"
+          ],
+          "direction": "+y",
+          "steps": "escape"
+        }
+      ],
+      "tree": {
+        "pieces": [
+          "bolt",
+          "latch",
+          "base"
+        ],
+        "moves": [
+          {
+            "pieces": [
+              "bolt"
+            ],
+            "direction": "+z",
+            "steps": 1
+          },
+          {
+            "pieces": [
+              "bolt"
+            ],
+            "direction": "-x",
+            "steps": "escape"
+          }
+        ],
+        "separated": [
+          "bolt"
+        ],
+        "left": {
+          "pieces": [
+            "latch",
+            "base"
+          ],
+          "moves": [
+            {
+              "pieces": [
+                "latch"
+              ],
+              "direction": "+y",
+              "steps": "escape"
+            }
+          ],
+          "separated": [
+            "latch"
+          ],
+          "left": {
+            "pieces": [
+              "base"
+            ],
+            "moves": [],
+            "separated": [],
+            "left": null,
+            "right": null
+          },
+          "right": {
+            "pieces": [
+              "latch"
+            ],
+            "moves": [],
+            "separated": [],
+            "left": null,
+            "right": null
+          }
+        },
+        "right": {
+          "pieces": [
+            "bolt"
+          ],
+          "moves": [],
+          "separated": [],
+          "left": null,
+          "right": null
+        }
+      }
+    }
+  },
+  "labels": {
+    "n_cells": 23,
+    "density": 0.851852,
+    "dof_assembled": {
+      "bolt": {
+        "+z": 1
+      },
+      "latch": {},
+      "base": {
+        "-z": 1
+      }
+    }
+  }
+}

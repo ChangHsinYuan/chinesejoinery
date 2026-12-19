@@ -1,0 +1,65 @@
+{
+  "id": "design-proper-level2",
+  "name": "proper level-2 lock (3 pieces)",
+  "unit_mm": 10.0,
+  "clearance_mm": 0.15,
+  "pieces": [
+    {
+      "step": "step1",
+      "piece": "bolt",
+      "file": "step1_bolt.stl",
+      "voxels": 9,
+      "size_mm": [
+        29.7,
+        29.7,
+        29.7
+      ],
+      "tris": 204,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 8.44,
+      "bed_contact_cm2": 4.821,
+      "bridge_cm2": 1.94,
+      "long_axis": "x",
+      "roll_deg": 180
+    },
+    {
+      "step": "step2",
+      "piece": "latch",
+      "file": "step2_latch.stl",
+      "voxels": 3,
+      "size_mm": [
+        19.7,
+        19.7,
+        9.7
+      ],
+      "tris": 60,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 2.79,
+      "bed_contact_cm2": 2.881,
+      "bridge_cm2": 0.0,
+      "long_axis": "y",
+      "roll_deg": 90
+    },
+    {
+      "step": "step3",
+      "piece": "base",
+      "file": "step3_base.stl",
+      "voxels": 11,
+      "size_mm": [
+        29.7,
+        29.7,
+        29.7
+      ],
+      "tris": 264,
+      "closed": true,
+      "oriented": true,
+      "volume_cm3": 10.35,
+      "bed_contact_cm2": 5.821,
+      "bridge_cm2": 1.94,
+      "long_axis": "x",
+      "roll_deg": 0
+    }
+  ]
+}
